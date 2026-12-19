@@ -162,7 +162,9 @@ function WorkspaceClient() {
               )}
             >
               <t.icon className={cn("size-4", tab === t.id && "text-brand")} />
-              {t.label}
+              {/* On a phone only the open tool shows its name; the others keep
+                  it for screen readers and show their icon. */}
+              <span className={cn(tab !== t.id && "max-[479px]:sr-only")}>{t.label}</span>
             </button>
           ))}
         </div>
@@ -186,7 +188,7 @@ function WorkspaceClient() {
               </div>
             </PopoverContent>
           </Popover>
-          <Button asChild variant="ghost" size="icon" aria-label="Help and FAQ">
+          <Button asChild variant="ghost" size="icon" aria-label="Help and FAQ" className="max-[379px]:hidden">
             <Link href="/faq/">
               <CircleHelp />
             </Link>
