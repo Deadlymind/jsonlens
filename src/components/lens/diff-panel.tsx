@@ -37,6 +37,7 @@ export function DiffPanel({ withSample }: DiffPanelProps) {
     const timer = setTimeout(() => {
       if (!ready) {
         setResponse(null);
+        setBusy(false);
         return;
       }
       setBusy(true);

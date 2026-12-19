@@ -397,7 +397,11 @@ class Evaluator {
         return e.v;
       case "path": {
         const base = e.root === "@" ? current : this.root;
-        const found = this.run(e.steps, [{ path: [], value: base }], 2);
+        // A sub-query inside a filter must see every node (a limit of 2 hid matches from the third on),
+        // and its own size must not mark the whole result as cut short.
+        const was = this.truncated;
+        const found = this.run(e.steps, [{ path: [], value: base }]);
+        this.truncated = was;
         if (found.length === 0) {
           // `@.length` on strings, for convenience.
           const last = e.steps[e.steps.length - 1]?.selectors[0];

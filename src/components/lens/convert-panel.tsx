@@ -46,6 +46,7 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
     const timer = setTimeout(() => {
       if (text.trim() === "") {
         setResult(null);
+        setBusy(false);
         return;
       }
       setBusy(true);

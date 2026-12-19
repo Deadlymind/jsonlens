@@ -85,6 +85,57 @@ export function stringify(value: unknown, indent: Indent): string {
   return JSON.stringify(value, null, indent === "tab" ? "\t" : Number(indent));
 }
 
+/**
+ * Re-indents JSON text that is already known to be valid, without parsing it into values. Only whitespace
+ * changes: long numbers keep every digit, 1.0 and 1e3 stay as written, and keys keep their order and duplicates.
+ */
+export function reformat(text: string, indent: Indent): string {
+  const pad = indent === "min" ? "" : indent === "tab" ? "\t" : " ".repeat(Number(indent));
+  const nl = (depth: number) => (pad ? "\n" + pad.repeat(depth) : "");
+  const WS = " \t\n\r";
+  const END = " \t\n\r,]}";
+  const parts: string[] = [];
+  const n = text.length;
+  let depth = 0;
+  let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  while (i < n) {
+    const c = text[i];
+    if (c === '"') {
+      let j = i + 1;
+      while (j < n && text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+      parts.push(text.slice(i, j + 1));
+      i = j + 1;
+    } else if (c === "{" || c === "[") {
+      let j = i + 1;
+      while (j < n && WS.includes(text[j])) j++;
+      if (text[j] === "}" || text[j] === "]") {
+        parts.push(c + text[j]);
+        i = j + 1;
+      } else {
+        parts.push(c + nl(++depth));
+        i++;
+      }
+    } else if (c === "}" || c === "]") {
+      parts.push(nl(--depth) + c);
+      i++;
+    } else if (c === ",") {
+      parts.push("," + nl(depth));
+      i++;
+    } else if (c === ":") {
+      parts.push(pad ? ": " : ":");
+      i++;
+    } else if (WS.includes(c)) {
+      i++;
+    } else {
+      let j = i;
+      while (j < n && !END.includes(text[j])) j++;
+      parts.push(text.slice(i, j));
+      i = j;
+    }
+  }
+  return parts.join("");
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;

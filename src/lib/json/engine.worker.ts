@@ -5,7 +5,7 @@ import { JsonPathError, queryJsonPath } from "./jsonpath";
 import { getAtPath, toJsonPath } from "./paths";
 import { repairJson } from "./repair";
 import { largeSample } from "./samples";
-import { computeStats, sortKeys, stringify } from "./transform";
+import { computeStats, reformat, sortKeys, stringify } from "./transform";
 import { TreeEngine } from "./tree";
 import type { RequestMap, RequestType, WireRequest, WireResponse } from "./types";
 import { parseStrict, type JsonError } from "./validate";
@@ -72,8 +72,10 @@ const handlers: Handlers = {
       }
     }
     if (docError) return { ok: false, error: docError };
-    const value = op === "sort" ? sortKeys(docValue) : docValue;
-    return { ok: true, text: stringify(value, op === "minify" ? "min" : indent) };
+    // Format and Minify only move whitespace in the text; rebuilding it from parsed values would round
+    // long numbers, rewrite 1.0 as 1 and reorder keys.
+    if (op !== "sort") return { ok: true, text: reformat(docText, op === "minify" ? "min" : indent) };
+    return { ok: true, text: stringify(sortKeys(docValue), indent) };
   },
 
   rows: ({ start, end }) => tree.getRows(start, end),

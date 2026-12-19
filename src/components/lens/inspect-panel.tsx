@@ -141,7 +141,10 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
   };
 
   const onDrop = (event: DragEvent) => {
+    if (!hasFiles(event)) return;
     event.preventDefault();
+    // Handled on the way down, so the editor does not also paste the file's text into the document.
+    event.stopPropagation();
     dragDepth.current = 0;
     setDragging(false);
     void openFile(event.dataTransfer.files?.[0] ?? null);
@@ -165,7 +168,7 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
       onDragOver={(e) => {
         if (hasFiles(e)) e.preventDefault();
       }}
-      onDrop={onDrop}
+      onDropCapture={onDrop}
     >
       {/* Pane switcher: three panes on small screens, the right-hand tabs on large ones. */}
       <div className="flex items-center gap-1 border-b bg-muted/30 px-2 py-1.5 lg:hidden" role="tablist" aria-label="Panes">

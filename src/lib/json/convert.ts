@@ -84,11 +84,13 @@ function inferCell(cell: string): unknown {
 /** Turn `{ "a.b": 1, "tags.0": "x" }` back into `{ a: { b: 1 }, tags: ["x"] }`. */
 function unflatten(flat: Record<string, unknown>): unknown {
   const root: Record<string, unknown> = {};
+  // Only own keys count: a column named `__proto__.x` must not reach Object.prototype.
+  const own = (o: Record<string, unknown>, k: string) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
   outer: for (const [key, value] of Object.entries(flat)) {
     const parts = key.split(".");
     let cur = root;
     for (let i = 0; i < parts.length - 1; i++) {
-      const next = cur[parts[i]];
+      const next = own(cur, parts[i]);
       if (isPlainObject(next)) cur = next;
       else {
         // An empty cell must not replace a value another column already provided.
@@ -99,7 +101,7 @@ function unflatten(flat: Record<string, unknown>): unknown {
       }
     }
     const last = parts[parts.length - 1];
-    if (value === null && cur[last] !== undefined) continue;
+    if (value === null && own(cur, last) !== undefined) continue;
     Object.defineProperty(cur, last, { value, enumerable: true, writable: true, configurable: true });
   }
   return arrayify(root);
@@ -233,7 +235,9 @@ export function convert(text: string, from: SourceFormat, to: TargetFormat, opti
     if (to === "json") return { ok: true, text: stringify(value, options.indent) ?? "null" };
     if (to === "yaml") {
       const indent = options.indent === "4" ? 4 : 2;
-      return { ok: true, text: yamlStringify(value, { indent, lineWidth: 0 }) };
+      // YAML 1.1 quoting: strings such as NO, yes, 2024-01-01 and 1_000 are quoted, so older parsers
+      // (PyYAML, Ruby, Ansible) do not read them as booleans, dates or numbers. Still valid YAML 1.2.
+      return { ok: true, text: yamlStringify(value, { indent, lineWidth: 0, version: "1.1" }) };
     }
     if (to === "typescript") return { ok: true, text: jsonToTypeScript(value, options.rootName || "Root") };
     const csv = writeCsv(value, options);
