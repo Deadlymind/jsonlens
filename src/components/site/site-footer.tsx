@@ -20,6 +20,7 @@ export function SiteFooter() {
           <Link href="/faq/" className="hover:text-foreground">FAQ</Link>
           <Link href="/privacy/" className="hover:text-foreground">Privacy</Link>
           <a href="/sitemap.xml" className="hover:text-foreground">Sitemap</a>
+          <a href="https://deadlymind.com/loadout" className="hover:text-foreground">More free tools</a>
         </nav>
       </div>
     </footer>
