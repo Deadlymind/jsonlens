@@ -1,5 +1,7 @@
 # JSONLens
 
+**Live site: [jsonlens.deadlymind.com](https://jsonlens.deadlymind.com)**
+
 A free JSON viewer, formatter, validator, diff and converter that runs entirely in the browser. There is no backend, database, authentication or paid API: documents are parsed, compared and converted on the user's device, in a Web Worker.
 
 ## Features
