@@ -136,7 +136,9 @@ export function repairJson(text: string): RepairResult {
     }
     if (/^[-+]?0[xX][0-9a-fA-F]+$/.test(word)) {
       fixes.add("normalised numbers");
-      return Number(word.replace("+", ""));
+      // Number("-0x1F") is NaN: read the digits, then apply the sign.
+      const hex = Number(word.replace(/^[-+]/, ""));
+      return word[0] === "-" ? -hex : hex;
     }
     if (/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(word)) {
       const strict = /^-?(0|[1-9]\d*)(\.\d+)?([eE][-+]?\d+)?$/.test(word);

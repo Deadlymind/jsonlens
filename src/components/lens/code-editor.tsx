@@ -77,6 +77,13 @@ const errorField = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field),
 });
 
+/** CodeMirror keeps every line break as one character: an offset into CRLF text is one too many per CRLF before it. */
+function toDocOffset(text: string, offset: number): number {
+  let shift = 0;
+  for (let i = text.indexOf("\r\n"); i !== -1 && i < offset; i = text.indexOf("\r\n", i + 2)) shift++;
+  return offset - shift;
+}
+
 function languageExtension(language: EditorLanguage): Extension {
   switch (language) {
     case "json":
@@ -164,9 +171,12 @@ export function CodeEditor({
     const view = viewRef.current;
     if (!view || value === shownRef.current) return;
     shownRef.current = value;
+    // CodeMirror stores CRLF as one character, so the new document can be shorter than `value`:
+    // a cursor clamped to value.length pointed outside the document and the editor crashed.
+    const insert = view.state.toText(value);
     view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: value },
-      selection: { anchor: Math.min(view.state.selection.main.anchor, value.length) },
+      changes: { from: 0, to: view.state.doc.length, insert },
+      selection: { anchor: Math.min(view.state.selection.main.anchor, insert.length) },
       annotations: external.of(true),
     });
   }, [value]);
@@ -185,7 +195,7 @@ export function CodeEditor({
 
   useEffect(() => {
     // `value` is a dependency so the mark is re-applied after the text is replaced.
-    viewRef.current?.dispatch({ effects: setError.of(errorOffset) });
+    viewRef.current?.dispatch({ effects: setError.of(errorOffset === null ? null : toDocOffset(value, errorOffset)) });
   }, [errorOffset, value]);
 
   useImperativeHandle(
@@ -194,7 +204,7 @@ export function CodeEditor({
       focusAt(offset: number) {
         const view = viewRef.current;
         if (!view) return;
-        const pos = Math.min(Math.max(offset, 0), view.state.doc.length);
+        const pos = Math.min(Math.max(toDocOffset(shownRef.current, offset), 0), view.state.doc.length);
         view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
         view.focus();
       },

@@ -324,7 +324,7 @@ class Evaluator {
     const stack: PathMatch[] = [node];
     while (stack.length && out.length < limit) {
       const cur = stack.pop() as PathMatch;
-      this.select(cur, sels, out, limit);
+      this.select(cur, sels, out, limit, true);
       if (!isContainer(cur.value)) continue;
       const kids: PathMatch[] = [];
       eachChild(cur.value, (k, child) => {
@@ -334,7 +334,7 @@ class Evaluator {
     }
   }
 
-  select(node: PathMatch, sels: Selector[], out: PathMatch[], limit: number) {
+  select(node: PathMatch, sels: Selector[], out: PathMatch[], limit: number, recursive = false) {
     const v = node.value;
     if (!isContainer(v)) return;
     for (const sel of sels) {
@@ -343,7 +343,7 @@ class Evaluator {
         case "name":
           if (!Array.isArray(v) && Object.prototype.hasOwnProperty.call(v, sel.name)) {
             out.push({ path: [...node.path, sel.name], value: (v as Record<string, unknown>)[sel.name] });
-          } else if (Array.isArray(v) && sel.name === "length") {
+          } else if (!recursive && Array.isArray(v) && sel.name === "length") {
             out.push({ path: [...node.path, "length"], value: v.length });
           }
           break;
@@ -391,6 +391,17 @@ class Evaluator {
     return result === true;
   }
 
+  /** Every value one side of a comparison stands for: all nodes of a sub-query such as @.tags[*], otherwise its single value. */
+  operands(e: Expr, current: unknown): unknown[] {
+    if (e.t === "path") {
+      const was = this.truncated;
+      const found = this.run(e.steps, [{ path: [], value: e.root === "@" ? current : this.root }]);
+      this.truncated = was;
+      if (found.length > 1) return found.map((m) => m.value);
+    }
+    return [this.evalExpr(e, current)];
+  }
+
   evalExpr(e: Expr, current: unknown): unknown {
     switch (e.t) {
       case "lit":
@@ -417,11 +428,14 @@ class Evaluator {
       case "or":
         return this.truthy(this.evalExpr(e.a, current), e.a) || this.truthy(this.evalExpr(e.b, current), e.b);
       case "regex": {
-        const a = this.evalExpr(e.a, current);
-        return typeof a === "string" && e.re.test(a);
+        const { re } = e;
+        return this.operands(e.a, current).some((a) => typeof a === "string" && re.test(a));
       }
-      case "cmp":
-        return compare(e.op, this.evalExpr(e.a, current), this.evalExpr(e.b, current));
+      case "cmp": {
+        const { op } = e;
+        const right = this.operands(e.b, current);
+        return this.operands(e.a, current).some((a) => right.some((b) => compare(op, a, b)));
+      }
       case "fn": {
         const args = e.args.map((a) => this.evalExpr(a, current));
         const a0 = args[0];

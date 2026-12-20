@@ -43,7 +43,8 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> => v !== null &
 // ---------- reading ----------
 
 function readYaml(text: string): unknown {
-  const docs = parseAllDocuments(text, { prettyErrors: true });
+  // merge: `<<: *anchor` (docker-compose, CI files) is applied instead of becoming a key named "<<".
+  const docs = parseAllDocuments(text, { prettyErrors: true, merge: true });
   for (const doc of docs) {
     const err = doc.errors[0];
     if (err) {
@@ -133,12 +134,24 @@ function readCsv(text: string, o: ConvertOptions): unknown {
   if (rows.length === 0) throw { message: "The CSV document is empty" } satisfies ConvertError;
   const cell = (c: string) => (o.inferTypes ? inferCell(c) : c);
   if (!o.header) return rows.map((r) => r.map(cell));
-  const names = rows[0].map((h, i) => (h.trim() === "" ? `column${i + 1}` : h.trim()));
-  const seen = new Map<string, number>();
+  // A row can be wider than the header: keep those cells (as columnN) instead of dropping them.
+  let width = rows[0].length;
+  for (const r of rows) {
+    let n = r.length;
+    while (n > width && r[n - 1].trim() === "") n--;
+    if (n > width) width = n;
+  }
+  const names = Array.from({ length: width }, (_, i) => {
+    const h = (rows[0][i] ?? "").trim();
+    return h === "" ? `column${i + 1}` : h;
+  });
+  // A renamed duplicate must not land on a name another column already has (a, a, a_2).
+  const used = new Set<string>();
   const unique = names.map((h) => {
-    const n = (seen.get(h) ?? 0) + 1;
-    seen.set(h, n);
-    return n === 1 ? h : `${h}_${n}`;
+    let name = h;
+    for (let n = 2; used.has(name); n++) name = `${h}_${n}`;
+    used.add(name);
+    return name;
   });
   return rows.slice(1).map((r) => {
     const record: Record<string, unknown> = {};
@@ -197,7 +210,8 @@ function writeCsv(value: unknown, o: ConvertOptions): { text: string; note?: str
   const fields: string[] = [];
   const known = new Set<string>();
   const records = rows.map((row) => {
-    const flat: Record<string, unknown> = {};
+    // No prototype: a column named "constructor" or "toString" must read as empty in a row that lacks it.
+    const flat: Record<string, unknown> = Object.create(null);
     if (isPlainObject(row)) {
       if (o.nested) flatten(row, "", flat);
       else Object.assign(flat, row);
@@ -237,7 +251,7 @@ export function convert(text: string, from: SourceFormat, to: TargetFormat, opti
       const indent = options.indent === "4" ? 4 : 2;
       // YAML 1.1 quoting: strings such as NO, yes, 2024-01-01 and 1_000 are quoted, so older parsers
       // (PyYAML, Ruby, Ansible) do not read them as booleans, dates or numbers. Still valid YAML 1.2.
-      return { ok: true, text: yamlStringify(value, { indent, lineWidth: 0, version: "1.1" }) };
+      return { ok: true, text: yamlStringify(value, { indent, lineWidth: 0, version: "1.1", compat: "core" }) };
     }
     if (to === "typescript") return { ok: true, text: jsonToTypeScript(value, options.rootName || "Root") };
     const csv = writeCsv(value, options);
