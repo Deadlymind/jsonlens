@@ -32,6 +32,7 @@ export const defaultConvertOptions: ConvertOptions = {
 
 export interface ConvertError {
   message: string;
+  yamlCode?: string;
   line?: number;
   column?: number;
 }
@@ -50,7 +51,7 @@ function readYaml(text: string): unknown {
     if (err) {
       const pos = err.linePos?.[0];
       const message = err.message.split("\n")[0].replace(/ at line \d+, column \d+:?$/, "");
-      throw { message, line: pos?.line, column: pos?.col } satisfies ConvertError;
+      throw { message, yamlCode: err.code, line: pos?.line, column: pos?.col } satisfies ConvertError;
     }
   }
   if (docs.length === 0) throw { message: "The YAML document is empty" } satisfies ConvertError;

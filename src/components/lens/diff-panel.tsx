@@ -13,6 +13,9 @@ import { cn } from "@/lib/utils";
 import { CodeEditor } from "./code-editor";
 import { pickFile, readFileText } from "./io";
 import { useVirtual } from "./use-virtual";
+import { useSampleText, type DocumentInput } from "./sample-text";
+import { t } from "@/i18n";
+import { countLabel, diagnostic, diffText, locationLabel, numberLabel } from "./messages";
 
 const ROW = 22;
 
@@ -22,8 +25,10 @@ interface DiffPanelProps {
 }
 
 export function DiffPanel({ withSample }: DiffPanelProps) {
-  const [left, setLeft] = useState(withSample ? diffSample.left : "");
-  const [right, setRight] = useState(withSample ? diffSample.right : "");
+  const [original, setLeft] = useState<DocumentInput>(withSample ? { seed: diffSample.left } : "");
+  const [changed, setRight] = useState<DocumentInput>(withSample ? { seed: diffSample.right } : "");
+  const left = useSampleText(original);
+  const right = useSampleText(changed);
   const [expandSame, setExpandSame] = useState(false);
   const [inputsOpen, setInputsOpen] = useState(true);
   const [response, setResponse] = useState<DiffResponse | null>(null);
@@ -94,8 +99,8 @@ export function DiffPanel({ withSample }: DiffPanelProps) {
           {error ? (
             <span className="flex min-w-0 items-center gap-1 text-destructive" role="alert">
               <AlertTriangle className="size-3.5 shrink-0" />
-              <span className="truncate">
-                Line {error.line}, column {error.column}: {error.message}
+              <span translate="no" dir="auto" className="truncate" title={diagnostic(error.message)}>
+                {locationLabel(error.line, error.column)}: {diagnostic(error.message)}
               </span>
             </span>
           ) : null}
@@ -134,8 +139,8 @@ export function DiffPanel({ withSample }: DiffPanelProps) {
           variant="ghost"
           size="sm"
           onClick={() => {
-            setLeft(diffSample.left);
-            setRight(diffSample.right);
+            setLeft({ seed: diffSample.left });
+            setRight({ seed: diffSample.right });
           }}
         >
           <Sparkles /> Sample
@@ -145,8 +150,8 @@ export function DiffPanel({ withSample }: DiffPanelProps) {
           size="sm"
           disabled={left === "" && right === ""}
           onClick={() => {
-            setLeft(right);
-            setRight(left);
+            setLeft(changed);
+            setRight(original);
           }}
         >
           <ArrowLeftRight /> Swap
@@ -162,7 +167,7 @@ export function DiffPanel({ withSample }: DiffPanelProps) {
         </div>
       </div>
 
-      <div className={cn("grid shrink-0 border-b md:grid-cols-2", !inputsOpen && "hidden")}>
+      <div dir="ltr" className={cn("grid shrink-0 border-b md:grid-cols-2", !inputsOpen && "hidden")}>
         {side("left")}
         {side("right")}
       </div>
@@ -179,17 +184,17 @@ export function DiffPanel({ withSample }: DiffPanelProps) {
             </span>
           ) : (
             <>
-              <span className="font-medium">
-                {total.toLocaleString("en")} {total === 1 ? "difference" : "differences"}
+              <span translate="no" className="font-medium">
+                {countLabel(total, "{count} difference", "{count} differences")}
               </span>
-              <Chip className="bg-diff-add/20" label={`${result.added.toLocaleString("en")} added`} />
-              <Chip className="bg-diff-del/20" label={`${result.removed.toLocaleString("en")} removed`} />
-              <Chip className="bg-diff-mod/25" label={`${result.changed.toLocaleString("en")} changed`} />
+              <Chip className="bg-diff-add/20" label={countLabel(result.added, "{count} added", "{count} added")} />
+              <Chip className="bg-diff-del/20" label={countLabel(result.removed, "{count} removed", "{count} removed")} />
+              <Chip className="bg-diff-mod/25" label={countLabel(result.changed, "{count} changed", "{count} changed")} />
               {result.truncated ? <span className="text-muted-foreground">Display shortened: too many rows to list</span> : null}
               <div className="ml-auto flex min-w-0 items-center gap-1">
                 {active ? (
-                  <code className="min-w-0 truncate font-mono text-[11px] text-muted-foreground" title={active.path}>
-                    {current + 1} / {result.changes.length.toLocaleString("en")} · {active.path}
+                  <code dir="ltr" className="min-w-0 truncate font-mono text-[11px] text-muted-foreground" title={active.path}>
+                    {numberLabel(current + 1)} / {numberLabel(result.changes.length)} · {active.path}
                   </code>
                 ) : null}
                 <Button variant="outline" size="xs" onClick={() => go(-1)}>
@@ -203,7 +208,7 @@ export function DiffPanel({ withSample }: DiffPanelProps) {
           )
         ) : response && !response.ok ? (
           <span className="flex items-center gap-1.5 font-medium text-destructive">
-            <AlertTriangle className="size-3.5" /> The {response.side === "left" ? "original" : "changed"} document is not valid JSON
+            <AlertTriangle className="size-3.5" /> {response.side === "left" ? "The original document is not valid JSON" : "The changed document is not valid JSON"}
           </span>
         ) : (
           <span className="text-muted-foreground">Paste a document on each side to compare them. Key order and whitespace are ignored.</span>
@@ -216,6 +221,7 @@ export function DiffPanel({ withSample }: DiffPanelProps) {
           onScroll={onScroll}
           tabIndex={0}
           role="table"
+          dir="ltr"
           aria-label="Differences, original on the left and changed on the right"
           aria-rowcount={rows.length}
           className="relative min-h-64 flex-1 overflow-auto font-mono text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
@@ -252,13 +258,14 @@ export function DiffPanel({ withSample }: DiffPanelProps) {
 }
 
 function Chip({ label, className }: { label: string; className: string }) {
-  return <span className={cn("tabular rounded-full px-2 py-0.5 font-medium", className)}>{label}</span>;
+  return <span translate="no" className={cn("tabular rounded-full px-2 py-0.5 font-medium", className)}>{label}</span>;
 }
 
 const MARK: Record<DiffRow["kind"], string> = { same: "", added: "+", removed: "−", changed: "~" };
+const CHANGE_LABEL = { added: "Added value", removed: "Removed value", changed: "Changed value" };
 
 function Cell({ row, side }: { row: DiffRow; side: "l" | "r" }) {
-  const text = side === "l" ? row.l : row.r;
+  const text = diffText(side === "l" ? row.l : row.r);
   const empty = text === null;
   const tone =
     row.kind === "same"
@@ -277,7 +284,7 @@ function Cell({ row, side }: { row: DiffRow; side: "l" | "r" }) {
       </span>
       {empty ? null : (
         <span className="truncate whitespace-pre" style={{ paddingLeft: row.d * 14 }} translate="no" title={text.length > 60 ? text.trim() : undefined}>
-          {row.kind !== "same" ? <span className="sr-only">{row.kind}: </span> : null}
+          {row.kind !== "same" ? <span className="sr-only">{t(CHANGE_LABEL[row.kind])}: </span> : null}
           {text}
         </span>
       )}

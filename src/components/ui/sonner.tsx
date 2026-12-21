@@ -2,13 +2,18 @@
 
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { rtl, t } from "@/i18n"
+import { useLocale } from "@/use-locale"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  useLocale()
   const { theme = "system" } = useTheme()
 
   return (
     <Sonner
+      dir={rtl() ? "rtl" : "ltr"}
+      containerAriaLabel={t("Notifications")}
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
       icons={{
@@ -37,6 +42,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         } as React.CSSProperties
       }
       toastOptions={{
+        closeButtonAriaLabel: t("Close toast"),
         classNames: {
           toast: "cn-toast",
         },

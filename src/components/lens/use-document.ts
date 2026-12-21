@@ -5,6 +5,8 @@ import { engine } from "@/lib/json/client";
 import type { DocStats } from "@/lib/json/transform";
 import type { TreeState } from "@/lib/json/types";
 import type { JsonError } from "@/lib/json/validate";
+import { locale } from "@/i18n";
+import { sampleText, useSampleText, type DocumentInput } from "./sample-text";
 
 export type DocStatus =
   | { phase: "empty" }
@@ -17,13 +19,15 @@ export type DocStatus =
  * needs it); every change is sent to the worker, debounced, which parses it and
  * rebuilds the tree.
  */
-export function useDocument(initialText: string) {
-  const [text, setTextState] = useState(initialText);
+export function useDocument(initialText: string, isSample = false) {
+  const [input, setInput] = useState<DocumentInput>(() => isSample ? { seed: initialText } : initialText);
+  const text = useSampleText(input);
+  const sample = typeof input === "string" ? null : text;
   const [status, setStatus] = useState<DocStatus>({ phase: "empty" });
   const [busy, setBusy] = useState(initialText.trim() !== "");
   const [tree, setTree] = useState<TreeState>({ rowCount: 0, version: 0 });
   const [docVersion, setDocVersion] = useState(0);
-  const textRef = useRef(initialText);
+  const textRef = useRef(text);
   const sentRef = useRef<string | null>(null);
   const seq = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -59,9 +63,9 @@ export function useDocument(initialText: string) {
 
   /** Replace the text. Typing is debounced; file loads and tool results pass `immediate`. */
   const setText = useCallback(
-    (next: string, immediate = false) => {
-      textRef.current = next;
-      setTextState(next);
+    (next: DocumentInput, immediate = false) => {
+      textRef.current = typeof next === "string" ? next : sampleText(next.seed, locale());
+      setInput(next);
       clearTimeout(timer.current);
       timer.current = setTimeout(sync, immediate ? 0 : 250);
     },
@@ -78,6 +82,14 @@ export function useDocument(initialText: string) {
     timer.current = setTimeout(sync, 0);
     return () => clearTimeout(timer.current);
   }, [sync]);
+
+  useEffect(() => {
+    if (sample !== null && textRef.current !== sample) {
+      textRef.current = sample;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(sync, 0);
+    }
+  }, [sample, sync]);
 
   return { text, setText, flush, status, busy, tree, setTree, docVersion };
 }

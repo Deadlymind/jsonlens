@@ -12,6 +12,9 @@ import type { TreeRow, TreeState } from "@/lib/json/types";
 import { cn } from "@/lib/utils";
 import { copyText } from "./io";
 import { useVirtual } from "./use-virtual";
+import { useLocale } from "@/use-locale";
+import { t } from "@/i18n";
+import { containerLabel, numberLabel } from "./messages";
 
 const ROW = 26;
 const BLOCK = 30;
@@ -44,6 +47,7 @@ interface TreeViewProps {
 }
 
 export function TreeView({ tree, onTree, docVersion }: TreeViewProps) {
+  useLocale();
   const { containerRef, onScroll, scrollToIndex, start, end, totalHeight } = useVirtual(tree.rowCount, ROW);
   const [data, setData] = useState<{ start: number; rows: TreeRow[] }>({ start: 0, rows: [] });
   // The selection is tied to the document it was made in, so it clears itself when the text changes.
@@ -236,9 +240,10 @@ export function TreeView({ tree, onTree, docVersion }: TreeViewProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-1.5 border-b px-2 py-1.5">
-        <div className="relative min-w-40 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <div className="flex min-w-48 flex-1 items-center gap-1 rounded-lg border bg-background px-1 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+          <Search className="pointer-events-none mx-1 size-3.5 shrink-0 text-muted-foreground" />
           <input
+            dir="auto"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -250,13 +255,13 @@ export function TreeView({ tree, onTree, docVersion }: TreeViewProps) {
             }}
             placeholder="Search keys and values"
             aria-label="Search keys and values"
-            className="h-8 w-full rounded-lg border bg-background pr-28 pl-8 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-search-cancel-button]:hidden"
+            className="h-8 min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
           />
-          <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-0.5">
+          <div className="flex max-w-[75%] items-center gap-0.5">
             {searching ? <Loader2 className="mr-1 size-3.5 animate-spin text-muted-foreground" /> : null}
             {found ? (
-              <span className="tabular mr-1 text-xs text-muted-foreground" aria-live="polite">
-                {found.count === 0 ? "No matches" : `${found.current + 1} / ${found.count.toLocaleString("en")}${found.capped ? "+" : ""}`}
+              <span dir="auto" className="tabular me-1 truncate text-xs text-muted-foreground" aria-live="polite">
+                {found.count === 0 ? "No matches" : `${numberLabel(found.current + 1)} / ${numberLabel(found.count)}${found.capped ? "+" : ""}`}
               </span>
             ) : null}
             {found && found.count > 0 ? (
@@ -294,7 +299,7 @@ export function TreeView({ tree, onTree, docVersion }: TreeViewProps) {
             <TooltipContent>Collapse all</TooltipContent>
           </Tooltip>
           <Select value="" onValueChange={(v) => void bulk(Number(v))}>
-            <SelectTrigger size="sm" className="w-[104px]" aria-label="Expand to depth">
+            <SelectTrigger size="sm" className="min-w-[104px]" aria-label="Expand to depth">
               <SelectValue placeholder="Depth" />
             </SelectTrigger>
             <SelectContent align="end">
@@ -313,6 +318,7 @@ export function TreeView({ tree, onTree, docVersion }: TreeViewProps) {
         onScroll={onScroll}
         onKeyDown={onKeyDown}
         role="tree"
+        dir="ltr"
         tabIndex={0}
         aria-label="JSON tree"
         aria-activedescendant={selected ? `tree-row-${selected.i}` : undefined}
@@ -365,7 +371,7 @@ export function TreeView({ tree, onTree, docVersion }: TreeViewProps) {
                   <span className="size-4 shrink-0" />
                 )}
                 {row.t === "more" ? (
-                  <span className="text-muted-foreground italic">… {row.n.toLocaleString("en")} more not shown (row limit reached)</span>
+                  <span translate="no" dir="auto" className="text-muted-foreground italic">… {t("{count} more not shown (row limit reached)", { count: numberLabel(row.n) })}</span>
                 ) : (
                   <>
                     {row.k === null ? (
@@ -378,10 +384,10 @@ export function TreeView({ tree, onTree, docVersion }: TreeViewProps) {
                     <span className={cn("rounded px-1 font-sans text-[10px] leading-4 font-medium text-white", badge.cls)}>{badge.label}</span>
                     {container ? (
                       <>
-                        <span className="font-sans text-xs text-muted-foreground">
-                          {row.n.toLocaleString("en")} {row.t === "array" ? (row.n === 1 ? "item" : "items") : row.n === 1 ? "key" : "keys"}
+                        <span translate="no" dir="auto" className="font-sans text-xs text-muted-foreground">
+                          {containerLabel(row.n, row.t === "array")}
                         </span>
-                        {!row.e && row.s ? <span className="text-muted-foreground/70">{row.t === "array" ? `[${row.s}]` : `{ ${row.s} }`}</span> : null}
+                        {!row.e && row.s ? <span translate="no" className="text-muted-foreground/70">{row.t === "array" ? `[${row.s}]` : `{ ${row.s} }`}</span> : null}
                       </>
                     ) : (
                       <span translate="no" className={VALUE[row.t]}>{row.s}</span>
@@ -398,10 +404,10 @@ export function TreeView({ tree, onTree, docVersion }: TreeViewProps) {
         {selected && selected.t !== "more" ? (
           <>
             <Route className="size-3.5 shrink-0 text-muted-foreground" />
-            <code className="min-w-0 flex-1 truncate font-mono text-[12px]" title={toJsonPath(selected.path)}>
+            <code dir="ltr" className="min-w-20 flex-1 truncate font-mono text-[12px]" title={toJsonPath(selected.path)}>
               {toJsonPath(selected.path)}
             </code>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <Button variant="outline" size="xs" onClick={() => void copyValue(selected)}>
                 <Copy /> Value
               </Button>

@@ -35,11 +35,14 @@ import {
 import { engine } from "@/lib/json/client";
 import type { SourceFormat } from "@/lib/json/convert";
 import { samples } from "@/lib/json/samples";
-import { formatBytes, type Indent } from "@/lib/json/transform";
+import type { Indent } from "@/lib/json/transform";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { countLabel, diagnostic, locationLabel, numberLabel, sizeLabel } from "./messages";
 import type { TransformOp } from "@/lib/json/types";
 import { cn } from "@/lib/utils";
 import { CodeEditor, type CodeEditorHandle } from "./code-editor";
-import { copyText, downloadText, KEYS, pickFile, readFileText, storage } from "./io";
+import { copyText, downloadText, KEYS, notice, pickFile, readFileText, storage } from "./io";
 import { QueryPanel } from "./query-panel";
 import { TreeView } from "./tree-view";
 import type { DocumentState } from "./use-document";
@@ -61,6 +64,7 @@ interface InspectPanelProps {
 }
 
 export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: InspectPanelProps) {
+  useLocale();
   const { text, setText, flush, status, busy, tree, setTree, docVersion } = doc;
   const [pane, setPane] = useState<Pane>("editor");
   const [wrap, setWrap] = useState(false);
@@ -86,14 +90,23 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
       flush();
       const res = await engine().call("transform", { op, indent });
       if (!res.ok) {
-        const where = "line" in res.error ? ` (line ${res.error.line}, column ${res.error.column})` : "";
-        toast.error(op === "repair" ? `Could not repair this document: ${res.error.message}${where}` : `${res.error.message}${where}`);
+        const detail = res.error;
+        toast.error(notice(() => {
+          const where = "line" in detail ? ` (${locationLabel(detail.line, detail.column)})` : "";
+          const error = diagnostic(detail.message) + where;
+          return op === "repair" ? t("Could not repair this document: {error}", { error }) : error;
+        }));
         return;
       }
       setText(res.text, true);
-      toast.success(res.note ? `${done}: ${res.note}` : done);
+      const changes = res.fixes;
+      toast.success(notice((lang) => {
+        const fixes = changes?.map((key) => t(key));
+        const list = fixes && (lang === "en" ? fixes.join(", ") : new Intl.ListFormat(lang).format(fixes));
+        return list ? `${t(done)}: ${list}` : t(done);
+      }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong.");
+      toast.error(notice(() => diagnostic(err instanceof Error ? err.message : "Something went wrong.")));
     } finally {
       setWorking(false);
     }
@@ -103,15 +116,16 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
     if (!file) return;
     const content = await readFileText(file);
     if (content === null) return;
+    const { name, size } = file;
     const ext = file.name.split(".").pop()?.toLowerCase();
     if (ext === "yaml" || ext === "yml" || ext === "csv" || ext === "tsv") {
       onOpenInConvert(content, ext === "csv" || ext === "tsv" ? "csv" : "yaml");
-      toast.info(`${file.name} opened in Convert.`);
+      toast.info(notice(() => t("{name} opened in Convert.", { name })));
       return;
     }
     setFileName(/\.[a-z0-9]+$/i.test(file.name) ? file.name : `${file.name}.json`);
     setText(content, true);
-    toast.success(`Opened ${file.name} (${formatBytes(file.size)})`);
+    toast.success(notice(() => t("Opened {name} ({size})", { name, size: sizeLabel(size) })));
   };
 
   const loadSample = async (id: string) => {
@@ -120,8 +134,10 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
       try {
         const res = await engine().call("sample", { megabytes: 25 });
         setFileName("events-large.json");
-        setText(res.text, true);
+        setText({ seed: res.text }, true);
         toast.success("Generated a 25 MB sample on your device.");
+      } catch (err) {
+        toast.error(notice(() => diagnostic(err instanceof Error ? err.message : "Something went wrong.")));
       } finally {
         setWorking(false);
       }
@@ -130,7 +146,7 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
     const sample = samples.find((s) => s.id === id);
     if (!sample) return;
     setFileName(`${sample.id}.json`);
-    setText(sample.text, true);
+    setText({ seed: sample.text }, true);
   };
 
   const clear = () => {
@@ -286,9 +302,9 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
                 if (errorVisible) editorRef.current?.focusAt(error.offset);
               }}
             >
-              Line {error.line.toLocaleString("en")}, column {error.column.toLocaleString("en")}
+              <span translate="no">{locationLabel(error.line, error.column)}</span>
             </button>
-            <span className="min-w-0 flex-1 text-foreground/80">{error.message}</span>
+            <span translate="no" className="min-w-0 flex-1 break-words text-foreground/80">{diagnostic(error.message)}</span>
             <Button size="sm" className="bg-brand text-brand-foreground hover:bg-brand/90" onClick={() => void transform("repair", "Repaired")}>
               <Wrench /> Try to repair
             </Button>
@@ -297,9 +313,10 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
         {large ? (
           <div className="flex items-start gap-2 border-b bg-brand-soft/60 px-3 py-2 text-xs">
             <Info className="mt-0.5 size-3.5 shrink-0 text-brand" />
-            <span>
-              Large document ({formatBytes(status.phase === "valid" || status.phase === "invalid" ? status.bytes : text.length)}): the editor shows a
-              read-only preview of the first 200 KB. The tree, search, queries, Format, Minify, Copy and Download use the whole document.
+            <span translate="no">
+              {t("Large document ({size}): the editor shows a read-only preview of the first 200 KB. The tree, search, queries, Format, Minify, Copy and Download use the whole document.", {
+                size: sizeLabel(status.phase === "valid" || status.phase === "invalid" ? status.bytes : text.length),
+              })}
             </span>
           </div>
         ) : null}
@@ -313,7 +330,7 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
             readOnly={large}
             wrap={wrap}
             errorOffset={errorVisible ? error.offset : null}
-            placeholder={'Paste JSON here, type it, or drop a file anywhere on this page.\n\n{\n  "hello": "world"\n}'}
+            placeholder={t("Paste JSON here, type it, or drop a file anywhere on this page.") + "\n\n" + JSON.stringify({ hello: t("world") }, null, 2)}
             ariaLabel="JSON document"
             className="absolute inset-0"
           />
@@ -334,18 +351,18 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
             </span>
           ) : status.phase === "failed" ? (
             <span className="flex items-center gap-1.5 font-medium text-destructive">
-              <AlertTriangle className="size-3.5" /> {status.message}
+              <AlertTriangle className="size-3.5" /> {diagnostic(status.message)}
             </span>
           ) : (
             <span className="text-muted-foreground">Waiting for a document</span>
           )}
-          <span className="tabular ml-auto flex flex-wrap items-center gap-x-3 text-muted-foreground">
-            {status.phase === "valid" || status.phase === "invalid" ? <span>{formatBytes(status.bytes)}</span> : null}
+          <span translate="no" className="tabular ml-auto flex flex-wrap items-center gap-x-3 text-muted-foreground">
+            {status.phase === "valid" || status.phase === "invalid" ? <span>{sizeLabel(status.bytes)}</span> : null}
             {status.phase === "valid" ? (
               <>
-                <span>{status.stats.nodes.toLocaleString("en")} nodes</span>
-                <span>depth {status.stats.depth}</span>
-                <span>parsed in {status.ms} ms</span>
+                <span>{countLabel(status.stats.nodes, "{count} node", "{count} nodes")}</span>
+                <span>{t("depth {depth}", { depth: numberLabel(status.stats.depth) })}</span>
+                <span>{t("parsed in {time} ms", { time: numberLabel(status.ms) })}</span>
               </>
             ) : null}
           </span>
@@ -386,8 +403,8 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
                 <>
                   <AlertTriangle className="size-6 text-destructive" />
                   <div className="font-medium">This document is not valid JSON yet</div>
-                  <p className="max-w-sm text-sm text-muted-foreground">
-                    Line {status.error.line.toLocaleString("en")}, column {status.error.column.toLocaleString("en")}: {status.error.message}
+                  <p translate="no" className="max-w-sm text-sm break-words text-muted-foreground">
+                    {locationLabel(status.error.line, status.error.column)}: {diagnostic(status.error.message)}
                   </p>
                   <Button className="bg-brand text-brand-foreground hover:bg-brand/90" onClick={() => void transform("repair", "Repaired")}>
                     <Wrench /> Try to repair

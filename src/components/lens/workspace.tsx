@@ -71,7 +71,7 @@ function readInitial(params: URLSearchParams) {
   const text = sample ? sample.text : remember ? (storage.get(KEYS.doc) ?? "") : "";
   const storedIndent = storage.get(KEYS.indent);
   const indent: FormatIndent = storedIndent === "4" || storedIndent === "tab" ? storedIndent : "2";
-  return { tab, text, remember, indent, diffSample: sampleId === "diff" };
+  return { tab, text, remember, indent, isSample: !!sample, diffSample: sampleId === "diff" };
 }
 
 function WorkspaceClient() {
@@ -82,13 +82,17 @@ function WorkspaceClient() {
   const [remember, setRemember] = useState(initial.remember);
   const [indent, setIndent] = useState<FormatIndent>(initial.indent);
   const [convertInput, setConvertInput] = useState<ConvertInput>({ text: "", from: "json", to: "yaml" });
-  const doc = useDocument(initial.text);
+  const doc = useDocument(initial.text, initial.isSample);
   const { text, setText } = doc;
 
   const go = useCallback((next: Tab) => {
     setTab(next);
     setVisited((v) => (v.includes(next) ? v : [...v, next]));
-    window.history.replaceState(null, "", next === "inspect" ? window.location.pathname : `${window.location.pathname}?tab=${next}`);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("sample");
+    if (next === "inspect") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", next);
+    window.history.replaceState(null, "", url);
   }, []);
 
   // Remember the last input on this device (debounced, and only when it is small enough).
@@ -136,18 +140,18 @@ function WorkspaceClient() {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:gap-3 sm:px-3">
+      <header className="flex min-h-12 shrink-0 items-center gap-1 border-b px-2 sm:gap-3 sm:px-3">
         <Link
           href="/"
           className="flex items-center gap-2 rounded-md font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label="JSONLens home"
         >
           <LogoMark />
-          <span className="hidden text-[15px] sm:inline">
+          <span className="hidden text-[15px] lg:inline">
             JSON<span className="text-brand">Lens</span>
           </span>
         </Link>
-        <div className="flex items-center gap-0.5 rounded-lg bg-muted p-[3px]" role="tablist" aria-label="Tools">
+        <div className="inline-flex min-w-0 items-center gap-0.5 rounded-lg bg-muted p-[3px]" role="tablist" aria-label="Tools">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -158,18 +162,18 @@ function WorkspaceClient() {
               aria-controls={`panel-${t.id}`}
               onClick={() => go(t.id)}
               className={cn(
-                "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:px-3",
+                "flex min-h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:px-3",
                 tab === t.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <t.icon className={cn("size-4", tab === t.id && "text-brand")} />
+              <t.icon className={cn("size-4 shrink-0", tab === t.id && "text-brand")} />
               {/* On a phone only the open tool shows its name; the others keep
                   it for screen readers and show their icon. */}
-              <span className={cn(tab !== t.id && "max-[479px]:sr-only")}>{t.label}</span>
+              <span className={cn("truncate", tab !== t.id && "max-sm:sr-only", "max-[359px]:sr-only")}>{t.label}</span>
             </button>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-0.5">
+        <div className="ms-auto inline-flex items-center gap-0.5">
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Settings">

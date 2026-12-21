@@ -65,7 +65,7 @@ const handlers: Handlers = {
       try {
         const { value, fixes } = repairJson(docText);
         const text = stringify(value, indent === "min" ? "2" : indent);
-        return { ok: true, text, note: fixes.length ? fixes.join(", ") : "nothing needed fixing, reformatted only" };
+        return { ok: true, text, fixes: fixes.length ? fixes : ["nothing needed fixing, reformatted only"] };
       } catch (err) {
         if (err && typeof err === "object" && "line" in err) return { ok: false, error: err as JsonError };
         throw err;
@@ -96,9 +96,9 @@ const handlers: Handlers = {
     const t0 = now();
     try {
       const { matches, truncated } = queryJsonPath(docValue, expression);
-      const shown = Math.min(matches.length, MAX_QUERY_VALUES);
+      const pathsShown = Math.min(matches.length, MAX_QUERY_VALUES);
+      let shown = pathsShown;
       let text = "";
-      let cut = false;
       if (shown === 0) text = "[]";
       else {
         const parts: string[] = [];
@@ -107,16 +107,15 @@ const handlers: Handlers = {
           const part = (JSON.stringify(matches[i].value, null, 2) ?? "null").replace(/\n/g, "\n  ");
           size += part.length;
           if (size > MAX_QUERY_CHARS && i > 0) {
-            cut = true;
+            shown = parts.length;
             break;
           }
           parts.push(part);
         }
         text = `[\n  ${parts.join(",\n  ")}\n]`;
-        if (cut) text += `\n// … output shortened: showing ${parts.length} of ${matches.length} matches`;
       }
-      const paths = matches.slice(0, shown).map((m) => toJsonPath(m.path)).join("\n");
-      return { ok: true, count: matches.length, truncated, text, paths, shown, ms: Math.round(now() - t0) };
+      const paths = matches.slice(0, pathsShown).map((m) => toJsonPath(m.path)).join("\n");
+      return { ok: true, count: matches.length, truncated, text, paths, shown, pathsShown, ms: Math.round(now() - t0) };
     } catch (err) {
       if (err instanceof JsonPathError) return { ok: false, message: err.message, position: err.position };
       throw err;

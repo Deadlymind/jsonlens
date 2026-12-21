@@ -38,10 +38,10 @@ export type LoadResult =
   | { ok: true; bytes: number; stats: DocStats; tree: TreeState; ms: number }
   | { ok: false; bytes: number; error: JsonError; tree: TreeState };
 
-export type TransformResult = { ok: true; text: string; note?: string } | { ok: false; error: JsonError | { message: string } };
+export type TransformResult = { ok: true; text: string; fixes?: string[] } | { ok: false; error: JsonError | { message: string } };
 
 export type QueryResponse =
-  | { ok: true; count: number; truncated: boolean; text: string; paths: string; shown: number; ms: number }
+  | { ok: true; count: number; truncated: boolean; text: string; paths: string; shown: number; pathsShown: number; ms: number }
   | { ok: false; message: string; position?: number };
 
 export type DiffResponse =

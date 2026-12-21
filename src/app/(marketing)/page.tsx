@@ -92,8 +92,8 @@ function HeroPreview() {
           <CheckCircle2 className="size-3" /> Valid JSON
         </span>
       </div>
-      <div className="grid font-mono text-[12.5px] leading-[1.7] md:grid-cols-2">
-        <div className="overflow-hidden border-b p-4 md:border-r md:border-b-0" aria-hidden="true">
+      <div dir="ltr" className="grid font-mono text-[12.5px] leading-[1.7] md:grid-cols-2">
+        <div translate="no" className="overflow-hidden border-b p-4 md:border-r md:border-b-0" aria-hidden="true">
           {codeLines.map((line, i) => (
             <div key={i} className="flex whitespace-pre">
               <span className="mr-4 w-5 shrink-0 text-right text-muted-foreground/50 select-none">{i + 1}</span>
@@ -109,7 +109,7 @@ function HeroPreview() {
         </div>
         <div className="p-3" aria-hidden="true">
           <div className="mb-2 flex items-center gap-2 rounded-lg border bg-background px-2.5 py-1.5 text-xs text-muted-foreground">
-            <Search className="size-3.5" /> <span className="text-foreground">shipped</span>
+            <Search className="size-3.5" /> <span translate="no" className="text-foreground">shipped</span>
             <span className="ml-auto tabular">1 / 1</span>
           </div>
           {treeRows.map((r, i) => (
@@ -125,9 +125,9 @@ function HeroPreview() {
               ) : (
                 <ChevronRight className="size-3.5 text-muted-foreground" />
               )}
-              <span className={r.d === 0 ? "text-muted-foreground" : K}>{r.k}</span>
+              <span translate={r.d ? "no" : undefined} className={r.d === 0 ? "text-muted-foreground" : K}>{r.k}</span>
               <span className={`rounded px-1 text-[10px] leading-4 font-medium text-white ${r.tone}`}>{r.badge}</span>
-              <span className={`truncate ${r.vc}`}>{r.v}</span>
+              <span translate={r.open === undefined ? "no" : undefined} className={`truncate ${r.vc}`}>{r.v}</span>
             </div>
           ))}
         </div>
@@ -245,7 +245,7 @@ export default function LandingPage() {
             </ul>
           </div>
           <div className="overflow-hidden rounded-2xl border bg-card font-mono text-[12.5px] leading-[1.7] shadow-sm" aria-hidden="true">
-            <div className="p-4 whitespace-pre">
+            <div dir="ltr" translate="no" className="p-4 whitespace-pre">
               <div><span className="mr-4 text-muted-foreground/50">1</span><span className={P}>{"{"}</span></div>
               <div><span className="mr-4 text-muted-foreground/50">2</span>{"  "}<span className={K}>&quot;name&quot;</span><span className={P}>: </span><span className={S}>&quot;checkout&quot;</span><span className={P}>,</span></div>
               <div className="-mx-4 bg-destructive/10 px-4">

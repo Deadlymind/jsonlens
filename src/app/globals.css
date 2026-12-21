@@ -254,6 +254,9 @@
 }
 .cm-editor .cm-placeholder {
   color: var(--muted-foreground);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
 }
 .cm-editor .cm-error-line {
   background: color-mix(in oklch, var(--destructive) 12%, transparent);
@@ -275,6 +278,13 @@
 .cm-editor .cm-search {
   padding: 6px 8px;
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cm-editor .cm-search :is(label, button) {
+  white-space: normal;
+}
+html[dir="rtl"] .cm-editor .cm-search :is(label, button, input) {
+  direction: rtl;
 }
 .cm-editor .cm-textfield {
   background: var(--background);

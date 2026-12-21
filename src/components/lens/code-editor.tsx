@@ -21,6 +21,27 @@ import {
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { cn } from "@/lib/utils";
+import { t as translate } from "@/i18n";
+import { useLocale } from "@/use-locale";
+
+const editorPhrases = [
+  "Find", "Replace", "next", "previous", "all", "match case", "regexp", "by word",
+  "replace", "replace all", "close", "current match", "on line", "Go to line", "go",
+  "Selection deleted", "Folded lines", "Unfolded lines", "to", "folded code", "unfold",
+  "Fold line", "Unfold line", "Control character",
+];
+
+function editorLabels(ariaLabel: string, placeholder?: string): Extension {
+  const phrases = Object.fromEntries(editorPhrases.map((key) => [key, translate(key)]));
+  phrases["replaced match on line $"] = translate("replaced match on line {line}", { line: "$" });
+  phrases["replaced $ matches"] = translate("replaced {count} matches", { count: "$" });
+  const hint = placeholder && translate(placeholder);
+  return [
+    EditorState.phrases.of(phrases),
+    hint ? placeholderExt(hint) : [],
+    EditorView.contentAttributes.of({ "aria-label": translate(ariaLabel), spellcheck: "false", autocapitalize: "off", autocorrect: "off" }),
+  ];
+}
 
 export type EditorLanguage = "json" | "yaml" | "csv" | "typescript" | "text";
 
@@ -110,12 +131,13 @@ export function CodeEditor({
   className,
   ref,
 }: CodeEditorProps) {
+  const lang = useLocale();
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const shownRef = useRef(value);
   const onChangeRef = useRef(onChange);
-  const initial = useRef({ value, language, readOnly, wrap, placeholder, ariaLabel });
-  const compartments = useRef({ language: new Compartment(), readOnly: new Compartment(), wrap: new Compartment() });
+  const initial = useRef({ value, language, readOnly, wrap });
+  const compartments = useRef({ language: new Compartment(), readOnly: new Compartment(), wrap: new Compartment(), labels: new Compartment() });
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -147,8 +169,7 @@ export function CodeEditor({
           c.language.of(languageExtension(init.language)),
           c.readOnly.of(EditorState.readOnly.of(init.readOnly)),
           c.wrap.of(init.wrap ? EditorView.lineWrapping : []),
-          init.placeholder ? placeholderExt(init.placeholder) : [],
-          EditorView.contentAttributes.of({ "aria-label": init.ariaLabel, spellcheck: "false", autocapitalize: "off", autocorrect: "off" }),
+          c.labels.of([]),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged) return;
             if (update.transactions.some((tr) => tr.annotation(external))) return;
@@ -182,6 +203,10 @@ export function CodeEditor({
   }, [value]);
 
   useEffect(() => {
+    viewRef.current?.dispatch({ effects: compartments.current.labels.reconfigure(editorLabels(ariaLabel, placeholder)) });
+  }, [lang, ariaLabel, placeholder]);
+
+  useEffect(() => {
     viewRef.current?.dispatch({ effects: compartments.current.language.reconfigure(languageExtension(language)) });
   }, [language]);
 
@@ -212,5 +237,5 @@ export function CodeEditor({
     [],
   );
 
-  return <div ref={hostRef} className={cn("min-h-0 min-w-0 overflow-hidden", className)} />;
+  return <div ref={hostRef} dir="ltr" translate="no" className={cn("min-h-0 min-w-0 overflow-hidden", className)} />;
 }

@@ -9,6 +9,9 @@ import type { QueryResponse } from "@/lib/json/types";
 import { cn } from "@/lib/utils";
 import { CodeEditor } from "./code-editor";
 import { copyText, downloadText } from "./io";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { countLabel, diagnostic, numberLabel } from "./messages";
 
 const examples: { expr: string; hint: string }[] = [
   { expr: "$", hint: "The whole document" },
@@ -30,6 +33,7 @@ interface QueryPanelProps {
 }
 
 export function QueryPanel({ docVersion, valid }: QueryPanelProps) {
+  useLocale();
   const [expression, setExpression] = useState("");
   const [submitted, setSubmitted] = useState("");
   const [result, setResult] = useState<QueryResponse | null>(null);
@@ -58,6 +62,7 @@ export function QueryPanel({ docVersion, valid }: QueryPanelProps) {
   };
 
   const output = result?.ok ? (view === "values" ? result.text : result.paths) : "";
+  const shown = result?.ok ? (view === "values" ? result.shown : result.pathsShown) : 0;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -69,6 +74,7 @@ export function QueryPanel({ docVersion, valid }: QueryPanelProps) {
         }}
       >
         <input
+          dir="ltr"
           value={expression}
           onChange={(e) => setExpression(e.target.value)}
           placeholder="JSONPath, for example $.items[?(@.price > 30)].name"
@@ -88,7 +94,7 @@ export function QueryPanel({ docVersion, valid }: QueryPanelProps) {
             <DropdownMenuLabel>Examples</DropdownMenuLabel>
             {examples.map((ex) => (
               <DropdownMenuItem key={ex.expr} onSelect={() => run(ex.expr)} className="flex-col items-start gap-0.5">
-                <code className="font-mono text-xs">{ex.expr}</code>
+                <code dir="ltr" className="font-mono text-xs">{ex.expr}</code>
                 <span className="text-xs text-muted-foreground">{ex.hint}</span>
               </DropdownMenuItem>
             ))}
@@ -109,20 +115,20 @@ export function QueryPanel({ docVersion, valid }: QueryPanelProps) {
       ) : !result.ok ? (
         <div className="m-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm" role="alert">
           <div className="font-medium text-destructive">The expression could not be evaluated</div>
-          <p className="mt-1 text-muted-foreground">
-            {result.message}
-            {result.position !== undefined ? ` (at character ${result.position + 1})` : ""}
+          <p translate="no" className="mt-1 break-words text-muted-foreground">
+            {diagnostic(result.message)}
+            {result.position !== undefined ? ` (${t("at character {position}", { position: numberLabel(result.position + 1) })})` : ""}
           </p>
         </div>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2 border-b px-2 py-1.5 text-xs">
-            <span className="font-medium" aria-live="polite">
-              {result.count.toLocaleString("en")}
-              {result.truncated ? "+" : ""} {result.count === 1 ? "match" : "matches"}
+            <span translate="no" className="font-medium" aria-live="polite">
+              {countLabel(result.count, "{count} match", "{count} matches", result.truncated)}
             </span>
-            <span className="text-muted-foreground">
-              in {result.ms} ms{result.shown < result.count ? ` · showing the first ${result.shown.toLocaleString("en")}` : ""}
+            <span translate="no" className="text-muted-foreground">
+              {t("in {time} ms", { time: numberLabel(result.ms) })}
+              {shown < result.count ? " · " + t("showing the first {count}", { count: numberLabel(shown) }) : ""}
             </span>
             <div className="ml-auto flex items-center gap-1">
               <div className="flex rounded-lg bg-muted p-0.5" role="group" aria-label="Result view">

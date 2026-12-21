@@ -11,9 +11,11 @@ import { defaultConvertOptions, type ConvertOptions, type ConvertResult, type So
 import { csvSample, samples, yamlSample } from "@/lib/json/samples";
 import { CodeEditor, type EditorLanguage } from "./code-editor";
 import { copyText, downloadText, pickFile, readFileText } from "./io";
+import { useSampleText, type DocumentInput } from "./sample-text";
+import { diagnostic, locationLabel, yamlDiagnostic } from "./messages";
 
 export interface ConvertInput {
-  text: string;
+  text: DocumentInput;
   from: SourceFormat;
   to: TargetFormat;
 }
@@ -36,7 +38,8 @@ interface ConvertPanelProps {
 }
 
 export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }: ConvertPanelProps) {
-  const { text, from, to } = input;
+  const { from, to } = input;
+  const text = useSampleText(input.text);
   const [options, setOptions] = useState<ConvertOptions>(defaultConvertOptions);
   const [result, setResult] = useState<ConvertResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,7 +71,7 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
     };
   }, [text, from, to, options]);
 
-  const setFrom = (next: SourceFormat) => onInput({ text, from: next, to: TARGETS[next].includes(to) ? to : TARGETS[next][0] });
+  const setFrom = (next: SourceFormat) => onInput({ ...input, from: next, to: TARGETS[next].includes(to) ? to : TARGETS[next][0] });
   const opt = <K extends keyof ConvertOptions>(key: K, value: ConvertOptions[K]) => setOptions((o) => ({ ...o, [key]: value }));
 
   const open = async () => {
@@ -84,7 +87,7 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
 
   const sample = () => {
     const sampleText = from === "yaml" ? yamlSample : from === "csv" ? csvSample : (samples.find((s) => s.id === "users")?.text ?? "");
-    onInput({ text: sampleText, from, to });
+    onInput({ text: { seed: sampleText }, from, to });
   };
 
   const output = result?.ok ? result.text : "";
@@ -153,6 +156,7 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
             </Label>
             <input
               id="cv-root"
+              dir="ltr"
               value={options.rootName}
               onChange={(e) => opt("rootName", e.target.value.replace(/[^A-Za-z0-9_]/g, ""))}
               className="h-7 w-32 rounded-md border bg-background px-2 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -223,7 +227,7 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
         <section aria-label="Output" className="flex min-h-0 min-w-0 flex-col">
           <div className="flex items-center gap-1 overflow-x-auto border-b px-2 py-1.5 [scrollbar-width:none]">
             <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-            <Select value={to} onValueChange={(v) => onInput({ text, from, to: v as TargetFormat })}>
+            <Select value={to} onValueChange={(v) => onInput({ ...input, to: v as TargetFormat })}>
               <SelectTrigger size="sm" className="w-32 font-medium" aria-label="Output format">
                 <SelectValue />
               </SelectTrigger>
@@ -253,16 +257,16 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
           {result && !result.ok ? (
             <div className="m-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm" role="alert">
               <div className="flex items-center gap-2 font-medium text-destructive">
-                <AlertTriangle className="size-4" /> The {LABEL[from]} input could not be converted
+                <AlertTriangle className="size-4" /> {`The ${LABEL[from]} input could not be converted`}
               </div>
-              <p className="mt-1 text-muted-foreground">
-                {result.error.line ? `Line ${result.error.line}${result.error.column ? `, column ${result.error.column}` : ""}: ` : ""}
-                {result.error.message}
+              <p translate="no" className="mt-1 break-words text-muted-foreground">
+                {result.error.line ? locationLabel(result.error.line, result.error.column) + ": " : ""}
+                {result.error.yamlCode ? yamlDiagnostic(result.error.yamlCode, result.error.message) : diagnostic(result.error.message)}
               </p>
             </div>
           ) : (
             <>
-              {result?.ok && result.note ? <div className="border-b bg-brand-soft/60 px-3 py-1.5 text-xs">{result.note}</div> : null}
+              {result?.ok && result.note ? <div translate="no" className="border-b bg-brand-soft/60 px-3 py-1.5 text-xs break-words">{diagnostic(result.note)}</div> : null}
               <div className="relative min-h-0 flex-1">
                 <CodeEditor
                   value={output}
