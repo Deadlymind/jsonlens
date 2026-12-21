@@ -1,3 +1,4 @@
+import { LanguageMenu } from "../../app/language";
 import Link from "next/link";
 import { ArrowRight, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1.5">
+          <LanguageMenu />
           <ThemeToggle />
           <Button asChild size="lg" className="hidden sm:inline-flex">
             <Link href="/viewer/">

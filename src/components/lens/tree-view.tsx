@@ -371,9 +371,9 @@ export function TreeView({ tree, onTree, docVersion }: TreeViewProps) {
                     {row.k === null ? (
                       <span className="text-muted-foreground">root</span>
                     ) : typeof row.k === "number" ? (
-                      <span className="tabular text-muted-foreground">{row.k}</span>
+                      <span translate="no" className="tabular text-muted-foreground">{row.k}</span>
                     ) : (
-                      <span className="text-syn-key">{row.k}</span>
+                      <span translate="no" className="text-syn-key">{row.k}</span>
                     )}
                     <span className={cn("rounded px-1 font-sans text-[10px] leading-4 font-medium text-white", badge.cls)}>{badge.label}</span>
                     {container ? (
@@ -384,7 +384,7 @@ export function TreeView({ tree, onTree, docVersion }: TreeViewProps) {
                         {!row.e && row.s ? <span className="text-muted-foreground/70">{row.t === "array" ? `[${row.s}]` : `{ ${row.s} }`}</span> : null}
                       </>
                     ) : (
-                      <span className={VALUE[row.t]}>{row.s}</span>
+                      <span translate="no" className={VALUE[row.t]}>{row.s}</span>
                     )}
                   </>
                 )}

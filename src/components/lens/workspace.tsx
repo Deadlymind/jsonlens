@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageMenu } from "../../app/language";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -193,6 +194,7 @@ function WorkspaceClient() {
               <CircleHelp />
             </Link>
           </Button>
+          <LanguageMenu />
           <ThemeToggle />
         </div>
       </header>

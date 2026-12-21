@@ -16,7 +16,7 @@ export function LogoMark({ className }: { className?: string }) {
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <Link href="/" className={cn("flex items-center gap-2 font-semibold tracking-tight", className)}>
+    <Link translate="no" href="/" className={cn("flex items-center gap-2 font-semibold tracking-tight", className)}>
       <LogoMark />
       <span className="text-[15px]">
         JSON<span className="text-brand">Lens</span>

@@ -276,7 +276,7 @@ function Cell({ row, side }: { row: DiffRow; side: "l" | "r" }) {
         {empty ? "" : MARK[row.kind]}
       </span>
       {empty ? null : (
-        <span className="truncate whitespace-pre" style={{ paddingLeft: row.d * 14 }} title={text.length > 60 ? text.trim() : undefined}>
+        <span className="truncate whitespace-pre" style={{ paddingLeft: row.d * 14 }} translate="no" title={text.length > 60 ? text.trim() : undefined}>
           {row.kind !== "same" ? <span className="sr-only">{row.kind}: </span> : null}
           {text}
         </span>
