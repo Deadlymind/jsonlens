@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { type Page, test } from "@playwright/test";
-import { covered, nameOf, report, routes, settle, sizes } from "./site";
+import { covered, nameOf, report, routes, settle, sizes, watch } from "./site";
 import { resolveFile } from "./serve.mjs";
 
 const pages = routes().slice(0, 8);
@@ -115,6 +115,19 @@ test("lets everything be pressed", async ({ page }) => {
     }
   }
   report("care-covered", [...found].map(([what, where]) => `${where}: ${what}`));
+});
+
+// The pages are built without knowing the device. What it changes, such as ⌘ instead of Ctrl, has to come later.
+test("opens on a Mac without an error", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "platform", { get: () => "MacIntel" }));
+  const problems = watch(page);
+  const found = new Set<string>();
+  for (const route of pages) {
+    await page.goto(route);
+    await settle(page, 300);
+    for (const problem of problems.splice(0)) found.add(`${route}: ${problem}`);
+  }
+  report("care-mac", [...found]);
 });
 
 type Field = { at: number; label: string; kind: "colour" | "number"; type: string; shown: string };

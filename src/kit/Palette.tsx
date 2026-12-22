@@ -1,13 +1,13 @@
 "use client";
 import { Search } from "lucide-react";
 import { useTheme } from "next-themes";
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { languages } from "../app/language";
 import { t } from "../i18n";
 import { apps } from "./apps";
 import { keysOf, type Listed, runCommand, useCommandList } from "./commands";
 import { useKitText } from "./i18n";
-import { printed } from "./keys";
+import { isApple, printed } from "./keys";
 import { Sheet, showPanel } from "./panels";
 import { currentApp } from "./save";
 import { find } from "./search";
@@ -15,10 +15,15 @@ import { addressOf } from "./travel";
 
 export type Page = { href: string; title: string };
 
+const never = () => () => undefined;
+/** True on a Mac, an iPhone or an iPad, from the moment the page has taken over from its built version. */
+export const useApple = (): boolean => useSyncExternalStore(never, isApple, () => false);
+
 export function Keys({ combination }: { combination: string }) {
+  const apple = useApple();
   return (
     <span className="k-keys" translate="no">
-      {printed(combination).map((key, index) => (
+      {printed(combination, apple).map((key, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the keys of one combination never move
         <kbd key={index}>{key}</kbd>
       ))}

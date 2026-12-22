@@ -11,7 +11,7 @@ export { asideOf } from "./keep";
 export { isWriting, printed } from "./keys";
 export { LoadoutButton } from "./Launcher";
 export { useOffline } from "./offline";
-export { Keys, type Page, PaletteButton } from "./Palette";
+export { Keys, type Page, PaletteButton, useApple } from "./Palette";
 export { showPanel } from "./panels";
 export { fileName, readableSize, save } from "./save";
 export { find } from "./search";

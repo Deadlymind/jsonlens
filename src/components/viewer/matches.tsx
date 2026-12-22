@@ -68,7 +68,7 @@ export function Matches({ finding }: { finding: Finding }) {
       {result.computed ? (
         <p className="matches-computed data t-number" translate="no">{result.computed.map((one) => numberLabel(one)).join(", ")}</p>
       ) : (
-        <div ref={attach} className="rows" role="listbox" tabIndex={0} dir="ltr" aria-label="Matches" data-user-content="" translate="no" onKeyDown={keys}>
+        <div ref={attach} className="rows" role="listbox" tabIndex={0} dir="ltr" aria-label={t("Matches")} data-user-content="" translate="no" onKeyDown={keys}>
           <div role="presentation" style={{ height: count * height }}>
             {items.map((item, k) => (
               <div

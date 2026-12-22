@@ -1336,7 +1336,8 @@ button.row-toggle:hover {
   position: relative;
   display: grid;
   flex: none;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+  /* The same halves as in the rows above, which have the strip beside them. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 16px;
   /* As high as what they say. Otherwise the rows shrink into the box, and there is nothing to scroll. */
   grid-auto-rows: max-content;
   max-height: 44%;
@@ -1354,9 +1355,13 @@ button.row-toggle:hover {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.whole > .half + .half {
+  padding-inline-end: 34px;
+}
 .whole > .icon-btn {
   position: sticky;
   top: 0;
+  margin-inline-start: -24px;
 }
 .compare .strip {
   position: relative;
@@ -1923,6 +1928,7 @@ button.row-toggle:hover {
     grid-area: 1 / 2;
     width: 44px;
     height: 44px;
+    margin: 0;
   }
 
   .convert {

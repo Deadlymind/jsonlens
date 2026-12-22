@@ -39,6 +39,10 @@
   [dir="rtl"] .card-lens {
     scale: -1 1;
   }
+  /* In the mirrored map a name stands over the first block of its group too. The long text keeps its left edge. */
+  [dir="rtl"] .card .map-label:not(.strip, :first-of-type) {
+    text-align: right;
+  }
   .card-lens > img {
     inset: 10.6%;
     width: 78.8%;

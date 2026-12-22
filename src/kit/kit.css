@@ -30,6 +30,7 @@ html:has(.k-sheet[open]) {
 /* The page keeps the room of its scrollbar, if it has one, so nothing moves. */
 html[data-k-scrolls]:has(.k-sheet[open]) {
   scrollbar-gutter: stable;
+  background-color: color-mix(in srgb, rgb(8 10 16) 52%, var(--k-page, Canvas));
 }
 .k-sheet {
   color: var(--k-ink);
