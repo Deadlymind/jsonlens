@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { type Page, test } from "@playwright/test";
-import { nameOf, report, routes, settle, sizes } from "./site";
+import { covered, nameOf, report, routes, settle, sizes } from "./site";
 import { resolveFile } from "./serve.mjs";
 
 const pages = routes().slice(0, 8);
@@ -101,6 +101,20 @@ test("shows its own words in full", async ({ page }) => {
     }
   }
   report("care-words", [...found].map(([what, where]) => `${where}: ${what}`));
+});
+
+test("lets everything be pressed", async ({ page }) => {
+  test.setTimeout(240_000);
+  const found = new Map<string, string>();
+  for (const size of ["phone", "desktop"] as const) {
+    await page.setViewportSize(sizes[size]);
+    for (const route of pages) {
+      await page.goto(route);
+      await settle(page, 800);
+      for (const one of await covered(page)) if (!found.has(one)) found.set(one, `${size} ${route}`);
+    }
+  }
+  report("care-covered", [...found].map(([what, where]) => `${where}: ${what}`));
 });
 
 type Field = { at: number; label: string; kind: "colour" | "number"; type: string; shown: string };

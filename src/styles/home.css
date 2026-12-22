@@ -200,6 +200,7 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="
 /* On a phone the map follows right after its title, and the button right after the map. */
 @media (max-width: 639px) {
   .hero {
+    --phone-map: 143.6vw;
     display: flex;
     flex-direction: column;
   }
@@ -210,8 +211,10 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="
   .hero-words > * {
     order: 5;
   }
+  /* The map comes late in the page but early on the screen, so its place is kept free from the first moment. */
   .hero h1 {
     order: 0;
+    margin-bottom: var(--phone-map);
     padding: 14px var(--side) 16px;
     font-size: clamp(38px, 10.8vw, 69px);
   }
@@ -240,7 +243,8 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="
     grid-column: 1 / -1;
   }
   .hero-map {
-    height: 143.6vw;
+    height: var(--phone-map);
+    margin-top: calc(var(--phone-map) * -1);
   }
   .on-middle {
     display: none;
@@ -263,7 +267,7 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="
     width: 100%;
   }
   .hero-bar .choice > * {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-height: 44px;
     padding-inline: 8px;
   }

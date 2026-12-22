@@ -38,10 +38,11 @@ const collect = () => everything().filter((command) => command.when !== false);
 /**
  * Every key once, for people who look them up: also the ones that do nothing right now, such as
  * those for a selected part. Of two commands that share a key, the one that works now is printed.
+ * A key that a part of the page handles itself (no `run`) may mean something else there: both are.
  */
 export function everyKey<T extends Listed>(commands: readonly T[]): T[] {
   const marks = (command: T) => [`#${command.id}`, ...keysOf(command)];
-  const taken = new Set(commands.filter((command) => command.when !== false).flatMap(marks));
+  const taken = new Set(commands.filter((command) => command.when !== false && command.run).flatMap(marks));
   return commands.filter((command) => {
     if (command.when !== false) return true;
     if (marks(command).some((mark) => taken.has(mark))) return false;

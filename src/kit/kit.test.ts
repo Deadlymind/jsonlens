@@ -80,8 +80,10 @@ describe("the list of shortcuts", () => {
       { id: "remove", title: "Delete the page", keys: "delete", run, when: false },
       { id: "delete", title: "Delete everything", keys: "mod+delete", run, when: false },
       { id: "find", title: "Find", keys: "f", run },
+      { id: "frame", title: "Move the frame", keys: "left" },
+      { id: "previous", title: "Previous shot", keys: "left", run, when: false },
     ]);
-    expect(list.map(({ title }) => title)).toEqual(["Pause", "Delete the mark", "Find"]);
+    expect(list.map(({ title }) => title)).toEqual(["Pause", "Delete the mark", "Find", "Move the frame", "Previous shot"]);
   });
 });
 

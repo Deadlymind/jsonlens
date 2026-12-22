@@ -844,6 +844,12 @@ button.row-toggle:hover {
   width: 13px;
   height: 13px;
 }
+/* Beside the schema the map is narrow, and the scale would stand alone in a second row. */
+@media (min-width: 760px) and (max-width: 1099px) {
+  .schema .legend li:has(.measure) {
+    display: none;
+  }
+}
 
 /* ---- status ---- */
 
@@ -1331,6 +1337,8 @@ button.row-toggle:hover {
   display: grid;
   flex: none;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+  /* As high as what they say. Otherwise the rows shrink into the box, and there is nothing to scroll. */
+  grid-auto-rows: max-content;
   max-height: 44%;
   overflow: auto;
   border-top: 2px solid var(--ink);
@@ -1687,6 +1695,10 @@ button.row-toggle:hover {
       "path tools"
       "views views";
   }
+  /* The row of the views is there before its buttons have arrived. */
+  .desk[data-tool="inspect"] > .tool {
+    grid-template-rows: auto auto minmax(0, 1fr) auto minmax(calc(57px + env(safe-area-inset-bottom)), auto);
+  }
   .tool > .band,
   .panes:is(.inspect, .schema) {
     display: contents;
@@ -1729,6 +1741,9 @@ button.row-toggle:hover {
     height: 48px;
     border-inline: 0;
     border-color: var(--edge);
+  }
+  .tool .find:has(> input:focus-visible) {
+    outline-color: var(--accent);
     outline-offset: -3px;
   }
   .find:not(:focus-within, :has(> input:not(:placeholder-shown)), :has(:popover-open)) {

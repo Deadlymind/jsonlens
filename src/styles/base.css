@@ -455,7 +455,11 @@ select.field {
   max-height: min(70dvh, 560px);
   overflow: auto;
   border: 1.5px solid var(--ink);
-  background: var(--panel);
+  /* A shade at the lower edge, as long as there is more to scroll to. */
+  background:
+    linear-gradient(transparent, var(--panel) 45%) 0 100% / 100% 36px no-repeat local,
+    linear-gradient(transparent, color-mix(in srgb, var(--ink) 24%, transparent)) 0 100% / 100% 14px no-repeat scroll,
+    var(--panel);
   color: var(--ink);
   font-size: 16px;
 }
