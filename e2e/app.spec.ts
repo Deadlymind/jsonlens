@@ -1,7 +1,7 @@
 // The journeys through the workspace, on the built site and with real files.
 import { expect, test } from "@playwright/test";
 import { overflow, settle, shoot, sizes, watch } from "./site";
-import { CREW, VIEWER, chosen, exported, file, map, open, path, picture, savedDocument, search, serious, start, status, text, tree } from "./workspace";
+import { CREW, VIEWER, chosen, exported, file, map, open, path, picture, saved, savedDocument, search, serious, start, status, text, tree } from "./workspace";
 
 test("one selection for text, tree and map", async ({ page }) => {
   const problems = watch(page);
