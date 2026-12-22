@@ -1,40 +1,34 @@
 export type PathSegment = string | number;
 
-const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
-/** `user.tags[0]`, the way most programming languages write it. */
+/** `user.tags[0]` style path. Keys that are not identifiers use bracket notation. */
 export function toDotPath(path: readonly PathSegment[]): string {
   let out = "";
-  for (const segment of path) {
-    if (typeof segment === "number") out += `[${segment}]`;
-    else if (IDENTIFIER.test(segment)) out += out ? `.${segment}` : segment;
-    else out += `[${JSON.stringify(segment)}]`;
+  for (const seg of path) {
+    if (typeof seg === "number") out += `[${seg}]`;
+    else if (IDENT.test(seg)) out += out ? `.${seg}` : seg;
+    else out += `[${JSON.stringify(seg)}]`;
   }
-  return out;
+  return out || "(root)";
 }
 
-/** `$.user.tags[0]`, a JSONPath that finds exactly this value again. */
+/** `$.user.tags[0]` style JSONPath. */
 export function toJsonPath(path: readonly PathSegment[]): string {
   let out = "$";
-  for (const segment of path) {
-    if (typeof segment === "number") out += `[${segment}]`;
-    else if (IDENTIFIER.test(segment)) out += `.${segment}`;
-    else out += `['${segment.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t")}']`;
+  for (const seg of path) {
+    if (typeof seg === "number") out += `[${seg}]`;
+    else if (IDENT.test(seg)) out += `.${seg}`;
+    else out += `['${seg.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}']`;
   }
   return out;
 }
 
-/** Back from a JSON Pointer. A number may be the place in a list or a name: that shows in the document. */
-export function fromPointer(pointer: string): PathSegment[] | null {
-  if (pointer === "") return [];
-  if (pointer[0] !== "/") return null;
-  return pointer
-    .slice(1)
-    .split("/")
-    .map((segment) => segment.replaceAll("~1", "/").replaceAll("~0", "~"));
-}
-
-/** `/user/tags/0`, a JSON Pointer (RFC 6901), as JSON Patch and JSON Schema use it. */
-export function toPointer(path: readonly PathSegment[]): string {
-  return path.map((segment) => `/${String(segment).replaceAll("~", "~0").replaceAll("/", "~1")}`).join("");
+export function getAtPath(root: unknown, path: readonly PathSegment[]): unknown {
+  let cur: unknown = root;
+  for (const seg of path) {
+    if (cur === null || typeof cur !== "object") return undefined;
+    cur = (cur as Record<string | number, unknown>)[seg];
+  }
+  return cur;
 }

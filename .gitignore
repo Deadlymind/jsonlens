@@ -42,8 +42,3 @@ next-env.d.ts
 
 # local tooling
 /.claude/
-
-# browser tests
-/e2e/.report
-/e2e/.results
-/e2e/.shots
