@@ -197,8 +197,8 @@ export class Session {
   private time = 0;
   private hint: Hint = "auto";
   private stale: Carry | null = null;
-  private found = new Int32Array(0);
-  private foundInOrder = new Int32Array(0);
+  private found: Int32Array = new Int32Array(0);
+  private foundInOrder: Int32Array = new Int32Array(0);
   private table: { model: TableModel; order: Int32Array } | null = null;
   private plans = new Map<number, Plan & { how: Carry }>();
   private nextPlan = 1;

@@ -246,7 +246,10 @@ export function mend(text: string): Mended {
       return;
     }
     if (c === "{") return object();
-    if (c === "[") return list("]");
+    if (c === "[") {
+      list("]");
+      return;
+    }
     if (c in CLOSING) return quoted(false);
     if (/^[urbURB]{1,2}["']/.test(text.slice(i, i + 3))) {
       const prefix = text[i + 1] === '"' || text[i + 1] === "'" ? 1 : 2;

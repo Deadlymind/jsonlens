@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { rtl } from "@/i18n";
 import type { JsonDocument } from "@/lib/document";
 import type { PathSegment } from "@/lib/json/paths";
@@ -34,24 +34,22 @@ export function useLens({ doc, scene, area, lens, onOpen }: { doc: JsonDocument;
   const seen = current ? current.seen : scene.rest.seen;
   const held = heldOn === scene;
 
-  const moveTo = useCallback(
-    (at: Point) => {
-      aim.current = at;
-      const box = area.current;
-      const glass = lens.current;
-      if (!box || !glass) return;
-      const { clientWidth: width, clientHeight: height } = box;
-      const place = park({ x: (at.x / scene.layout.width) * width, y: (at.y / scene.layout.height) * height }, glass.offsetWidth / 2, width, height, scene.sheet);
-      glide({ x: place.x / width, y: place.y / height });
-    },
-    [area, glide, lens, scene],
-  );
+  const moveTo = (at: Point) => {
+    aim.current = at;
+    const box = area.current;
+    const glass = lens.current;
+    if (!box || !glass) return;
+    const { clientWidth: width, clientHeight: height } = box;
+    const place = park({ x: (at.x / scene.layout.width) * width, y: (at.y / scene.layout.height) * height }, glass.offsetWidth / 2, width, height, scene.sheet);
+    glide({ x: place.x / width, y: place.y / height });
+  };
 
   // On a new map the lens goes where there is something to read.
-  useEffect(() => {
+  const settle = useEffectEvent((next: Scene) => {
     asked.current++;
-    moveTo(scene.rest.at);
-  }, [moveTo, scene]);
+    moveTo(next.rest.at);
+  });
+  useEffect(() => settle(scene), [scene]);
 
   const look = (k: number, aloud = false) => {
     const wanted = scene.layout.blocks[k];
