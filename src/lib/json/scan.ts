@@ -600,11 +600,6 @@ export function readDocument(text: string, hint: "json" | "lines" | "auto" = "au
   return read >= 2 && rows.faultCount <= read / 4 ? rows : doc;
 }
 
-/** The first problem of a text, or null when it is valid JSON. */
-export function findJsonError(text: string): JsonError | null {
-  return scan(text).faults[0] ?? null;
-}
-
 // ---- reading values and names ----
 
 export const isContainer = (doc: DocIndex, node: number) => doc.kind[node] <= ARRAY;

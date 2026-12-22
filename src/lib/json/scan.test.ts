@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findJsonError, locate, nameOf, nodeAtOffset, nodeAtPath, pathOf, rawOf, readDocument, repeatedNames, scan, valueOf } from "./scan";
+import { locate, nameOf, nodeAtOffset, nodeAtPath, pathOf, rawOf, readDocument, repeatedNames, scan, valueOf } from "./scan";
 import { dice, randomValue } from "./test-values";
 
 describe("reading a text", () => {
@@ -94,7 +94,7 @@ describe("a broken text", () => {
       ["{} x", 'Unexpected "x" after the end of the JSON value', 3],
     ];
     for (const [text, message, offset] of cases) {
-      const found = findJsonError(text);
+      const [found = null] = scan(text).faults;
       expect(found?.message, text).toBe(message);
       expect(found?.offset, text).toBe(offset);
     }
