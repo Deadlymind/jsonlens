@@ -14,8 +14,8 @@ JSONLens draws a JSON document to scale: every value is a block, and its area is
 - **Mend broken JSON**: the fracture shows on the map, with line, column and a plain sentence. "Mend it" repairs commas, quotes, names, comments, Python words, cut-off endings and more, lists what it did, and touches nothing else.
 - **Search** words, or ask with JSONPath (RFC 9535, plus `=~` for regular expressions). Matches light up in all views and can be copied or saved.
 - **Table** for every list: sort, filter (`>40`, `!draft`, `=`), hide columns, change cells, save as CSV, JSON or JSON Lines.
-- **Compare** two versions value by value. Items of a list are matched by their id or their content, not only by position. Save the difference as a JSON Patch (RFC 6902).
-- **Convert** between JSON, YAML and CSV, and write TypeScript types.
+- **Compare** two versions value by value. Items of a list are matched by their id or their content, not only by position, and in long texts the words that differ are marked. Save the difference as a JSON Patch (RFC 6902).
+- **Convert** between JSON, YAML and CSV, and write TypeScript types. A pasted text does not have to say what it is: YAML and tables are recognised.
 - **Schema**: infer a JSON Schema from the data, or check a document against one. Every fault is a sentence that leads to the value and to the rule.
 - **JSON Lines**, minify, format, sort keys, escape and unescape.
 - Files up to 200 MB, a phone layout of its own, light and dark, 20 languages, and it works offline.

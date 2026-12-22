@@ -123,9 +123,11 @@ const fields = (page: Page): Promise<Field[]> =>
       const min = limit("min");
       const max = limit("max");
       const now = Number.parseFloat(shown.replace(",", ".").replace("−", "-"));
-      const fits = (one: number) => !(one < min) && !(one > max) && one !== now;
-      // Two digits whose first one alone is too small for many fields.
-      const target = [24, 36, 18, 12, 48, 60, 90, 120, 240, 1200].find(fits);
+      const room = input.maxLength > 0 ? input.maxLength : 12;
+      const fits = (one: number) => !(one < min) && !(one > max) && one !== now && String(one).length <= room;
+      // With known limits two digits, whose first one alone is too small for many fields. Otherwise something near what stands there.
+      const near = Math.abs(now) >= 10 ? [Math.round(now * 1.1), Math.round(now * 0.9)] : [Math.round(now) + 1];
+      const target = (Number.isNaN(min) || Number.isNaN(max) ? near : [24, 36, 18, 12, 48, 60, 90, 120, 240, 1200, ...near]).find(fits);
       return target === undefined ? [] : [{ at, label, kind: "number", type: String(target), shown }];
     });
   });
@@ -170,7 +172,8 @@ test("weighs little", () => {
   };
   const kb = (bytes: number) => Math.round(bytes / 1024);
   const all = pages.map((route) => {
-    const html = readFileSync(path.join("out", route, "index.html"), "utf8");
+    // Browsers of today skip the scripts marked "nomodule".
+    const html = readFileSync(path.join("out", route, "index.html"), "utf8").replace(/<script[^>]*\snomodule\b[^>]*>/gi, "");
     const of = (pattern: RegExp) => new Set([...html.matchAll(pattern)].map(([, address]) => (address as string).split("?")[0] as string));
     const scripts = kb([...of(/<script[^>]+src="(\/[^"]+\.js[^"]*)"/g)].reduce((sum, one) => sum + sizeOf(one), 0));
     const styles = kb([...of(/<link[^>]+href="(\/[^"]+\.css[^"]*)"/g)].reduce((sum, one) => sum + sizeOf(one), 0));

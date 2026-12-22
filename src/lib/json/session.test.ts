@@ -135,6 +135,22 @@ describe("finding", () => {
     expect(map.hits?.filter((_, k) => !map.blocks[k].open).reduce((sum, hits) => sum + hits, 0)).toBe(2);
   });
 
+  it("lights everything in an object that was found, unless something inside of it was found as well", () => {
+    const desk = new Desk(fleet);
+    const lit = (typed: string, zoom: Zoom | null = null) => {
+      desk.session.find({ typed });
+      const { blocks, hits } = desk.session.chart({ zoom, node: zoom ? desk.at(...zoom.path) : 0, width: 900, height: 700 });
+      return hits ? blocks.flatMap(({ node, count, kind }, k) => (hits[k] && !(kind < 2 && count) ? [desk.session.detail({ node })?.path.join(".")] : [])) : null;
+    };
+    expect(lit("$.boats[0]")?.sort()).toEqual(["boats.0.name", "boats.0.seats"]);
+    expect(lit("$..depth")?.sort()).toEqual(["ports.hal.depth", "ports.mir.depth"]);
+    // One boat and a value in it: the value says more.
+    expect(lit("$['boats', 'boats'][1]['name', 'seats']")).toHaveLength(2);
+    // Zoomed into the found branch, all of it is lit.
+    expect(lit("$.boats", { path: ["boats", 1], run: null })).toHaveLength(2);
+    expect(lit("nothing like this")).toBeNull();
+  });
+
   it("zooms the map to a branch and out again when the selection leaves it", () => {
     const desk = new Desk(fleet);
     const ask = (zoom: Zoom | null, ...path: PathSegment[]) => desk.session.chart({ zoom, node: desk.at(...path), width: 600, height: 400 });
@@ -172,11 +188,16 @@ describe("tables and other notations", () => {
     expect(desk.session.tables()[0]).toMatchObject({ path: ["boats"], count: 2, objects: true });
     expect(open(desk, desk.at("boats"))).toMatchObject({ rows: 2, all: 2, columns: [{ key: "name" }, { key: "seats" }] });
     expect(desk.session.tableRows({ from: 0, to: 9, columns: [0] }).map((row) => row.cells[0].text)).toEqual(["Second Try", "Stubborn Gull"]);
-    expect(desk.session.tableText({ as: "csv", columns: [0, 1], delimiter: ";" })).toBe("name;seats\nSecond Try;32\nStubborn Gull;48");
-    expect(desk.session.tableText({ as: "lines", columns: [1], delimiter: "," })).toBe('{"seats":32}\n{"seats":48}\n');
+    expect(desk.session.tableText({ as: "csv", hidden: [], delimiter: ";" })).toBe("name;seats\nSecond Try;32\nStubborn Gull;48");
+    expect(desk.session.tableText({ as: "lines", hidden: ["name"], delimiter: "," })).toBe('{"seats":32}\n{"seats":48}\n');
     expect(desk.session.tableRowOf({ node: desk.at("boats", 0, "seats") })).toEqual({ row: 1, column: 1 });
     expect(open(desk, desk.at("boats"), { seats: "> 40" }).rows).toBe(1);
     expect(desk.session.tableRowOf({ node: desk.at("boats", 1) }).row).toBe(-1);
+    // Saved right after a change, before the table was drawn again.
+    desk.edit({ do: "set", node: desk.at("boats", 0, "name"), value: '"Gull"' });
+    expect(desk.session.tableText({ as: "csv", hidden: ["seats"], delimiter: "," })).toBe("name\nGull");
+    desk.session.open({ text: "[1, 2]", version: 9 });
+    expect(desk.session.tableText({ as: "csv", hidden: [], delimiter: "," })).toBe("");
   });
 
   it("exports every format with the digits as they were", () => {
@@ -223,6 +244,35 @@ describe("tables and other notations", () => {
     ]);
     expect(session.compareRows({ from: result.changes[0].row, to: result.changes[0].row + 1 })).toMatchObject([{ left: '"seats": 32', right: '"seats": 36' }]);
     expect(session.compare({ left: "{", right: "{}", options: { full: false, byPosition: false } }).errors).toMatchObject([{ line: 1 }, null]);
+  });
+
+  it("shows both sides of a difference in full and marks the words that changed", () => {
+    const session = new Session();
+    const long = "Walk along the quay until the sheds end, then knock on the blue door. ".repeat(9).trim();
+    const left = { note: long, crew: { name: "Kai", boats: ["Gull", "Tern"] }, gone: 1, same: { a: [1, 2] } };
+    const right = { note: long.replace("blue", "red"), crew: { name: "Kai", boats: ["Gull", "Tern"] }, same: { a: [1, 2] }, fresh: { b: [true] } };
+    const { changes } = session.compare({ left: JSON.stringify(left), right: JSON.stringify(right), options: { full: false, byPosition: false } });
+    const lines = (whole: ReturnType<Session["compareWhole"]>, side: "left" | "right") => whole[side]?.lines.map(({ indent, tokens }) => " ".repeat(indent) + tokens.map(({ text }) => text).join("")) ?? null;
+    const of = (name: string) => {
+      const found = changes.find(({ path }) => path[0] === name);
+      if (!found) throw new Error(name);
+      return session.compareWhole(found);
+    };
+    const note = of("note");
+    expect(lines(note, "left")).toEqual([`"note": ${JSON.stringify(long)}`]);
+    expect(note.longest).toBe(long.length + 10);
+    expect(note.part && lines(note, "left")?.[0].slice(note.part.from, note.part.left)).toBe("blue");
+    expect(note.part && lines(note, "right")?.[0].slice(note.part.from, note.part.right)).toBe("red");
+    // The row says the same.
+    const [row] = session.compareRows({ from: changes[0].row, to: changes[0].row + 1 });
+    expect(row.part).toEqual(note.part);
+    expect(session.compareLines({ from: changes[0].line, to: changes[0].line + 2 }).map(({ part }) => part)).toEqual([note.part, note.part]);
+    expect([lines(of("gone"), "left"), lines(of("gone"), "right")]).toEqual([['"gone": 1'], null]);
+    expect(of("fresh")).toMatchObject({ left: null, part: null });
+    // Something unchanged is folded into one row, and can be read here.
+    const fold = session.compareRows({ from: 0, to: 99 }).find((one) => one.fold && one.left?.startsWith('"crew"'));
+    expect(fold && lines(session.compareWhole({ left: fold.leftNode, right: fold.rightNode }), "right")?.join(" ")).toContain('"boats"');
+    expect(new Session().compareWhole({ left: 0, right: 0 })).toEqual({ left: null, right: null, part: null, longest: 0 });
   });
 
   it("wraps the text in a JSON string and unwraps it again", () => {

@@ -98,15 +98,12 @@ function draw(context: CanvasRenderingContext2D, { layout, hits }: Drawing, look
   };
   blocks.forEach((block, k) => {
     if (hits !== null && !hits[k] && !isBare(block)) return;
-    if (block.picture) {
-      const picture = pictures(block.picture);
-      if (picture?.width) {
-        const size = Math.min(block.w * 0.54, block.h * 0.7, 260);
-        const scale = size / Math.max(picture.width, picture.height);
-        context.drawImage(picture, block.x + (block.w - picture.width * scale) / 2, block.y + (block.h - picture.height * scale) / 2, picture.width * scale, picture.height * scale);
-      }
-    }
     if (block.name || block.text) write(block);
+    const picture = block.picture ? pictures(block.picture) : null;
+    if (!picture?.width) return;
+    const size = Math.min(block.w * 0.54, block.h * 0.7, 260);
+    const scale = size / Math.max(picture.width, picture.height);
+    context.drawImage(picture, block.x + (block.w - picture.width * scale) / 2, block.y + (block.h - picture.height * scale) / 2, picture.width * scale, picture.height * scale);
   });
   // Nothing at all: an empty sheet and not a black one.
   if (!blocks.length) {

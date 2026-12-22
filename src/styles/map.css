@@ -32,16 +32,22 @@
   fill: var(--deep-4);
 }
 .b-text {
-  fill: var(--text-block);
+  --tone: var(--text-block);
 }
 .b-number {
-  fill: var(--number-block);
+  --tone: var(--number-block);
 }
 .b-bool {
-  fill: var(--bool-block);
+  --tone: var(--bool-block);
 }
 .b-none {
-  fill: var(--none-block);
+  --tone: var(--none-block);
+}
+path[class*="b-"] {
+  fill: var(--tone);
+}
+i[class*="b-"] {
+  background: var(--tone);
 }
 /* Deeper blocks are a little calmer. */
 .s-1 {
@@ -143,16 +149,6 @@
   flex: none;
   width: 16px;
   height: 16px;
-  background: var(--none-block);
-}
-.swatch.b-text {
-  background: var(--text-block);
-}
-.swatch.b-number {
-  background: var(--number-block);
-}
-.swatch.b-bool {
-  background: var(--bool-block);
 }
 .measure {
   flex: none;

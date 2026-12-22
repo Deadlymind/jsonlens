@@ -1,60 +1,7 @@
 // The journeys through the workspace, on the built site and with real files.
-import { readFileSync } from "node:fs";
-import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { overflow, settle, shoot, sizes, watch } from "./site";
-
-const VIEWER = "/viewer/";
-const text = (page: Page) => page.getByRole("textbox", { name: "JSON text" });
-const tree = (page: Page) => page.getByRole("tree", { name: "JSON tree" });
-const map = (page: Page) => page.getByRole("application", { name: "Map" });
-const search = (page: Page) => page.getByRole("textbox", { name: /Search keys and values/ });
-const status = (page: Page) => page.locator(".status-state");
-/** The blocks of the path, from the outside in. */
-const path = (page: Page) => page.locator(".path-step > button").evaluateAll((all) => all.map((one) => one.firstChild?.textContent ?? ""));
-const chosen = (page: Page) => page.locator('.path-step > button[aria-current="location"]');
-
-const file = (name: string, content: string | Buffer, mimeType = "application/json") => ({ name, mimeType, buffer: typeof content === "string" ? Buffer.from(content) : content });
-const open = (page: Page, ...files: ReturnType<typeof file>[]) => page.locator('input[type="file"]').first().setInputFiles(files);
-
-async function start(page: Page, address = VIEWER) {
-  await page.goto(address);
-  await settle(page);
-}
-
-/** A picture of something that has just been opened: wait until it stands still. */
-async function picture(page: Page, name: string) {
-  await page.waitForTimeout(350);
-  await shoot(page, name);
-}
-
-/** What arrives on the disk. */
-async function saved(page: Page, act: () => Promise<unknown>) {
-  const [download] = await Promise.all([page.waitForEvent("download"), act()]);
-  return { name: download.suggestedFilename(), text: readFileSync(await download.path(), "utf8") };
-}
-const savedDocument = (page: Page) => saved(page, () => page.keyboard.press("ControlOrMeta+s"));
-
-async function exported(page: Page, item: RegExp | string) {
-  await page.getByRole("button", { name: "Export", exact: true }).click();
-  return saved(page, () => page.locator(".menu:popover-open").getByRole("button", { name: item }).first().click());
-}
-
-const serious = async (page: Page) => {
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-  return violations.filter(({ impact }) => impact === "serious" || impact === "critical").flatMap(({ id, nodes }) => nodes.slice(0, 4).map((node) => `${id}: ${node.target.join(" ")} ${node.any[0]?.message ?? ""}`));
-};
-
-const CREW = `{
-  "ship": "Second Try",
-  "id": 12345678901234567890,
-  "crew": [
-    { "name": "Ola", "age": 61, "pay": 1.50 },
-    { "name": "Bodil", "age": 34, "pay": 2.10, "note": "Afraid of heights" },
-    { "name": "Per", "age": 58, "pay": 0.70 }
-  ]
-}
-`;
+import { CREW, VIEWER, chosen, exported, file, map, open, path, picture, savedDocument, search, serious, start, status, text, tree } from "./workspace";
 
 test("one selection for text, tree and map", async ({ page }) => {
   const problems = watch(page);
@@ -272,20 +219,23 @@ test("converts there and back without losing a digit", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "Output" })).toContainText("line: Puffin Line");
   await picture(page, "app-convert");
   expect(await serious(page)).toEqual([]);
+  const output = page.getByRole("textbox", { name: "Output" });
   await open(page, file("crew.json", CREW));
+  await expect(output).toContainText("ship: Second Try");
   const yaml = await savedDocument(page);
   expect(yaml.name).toBe("crew.yaml");
   expect(yaml.text).toContain("id: 12345678901234567890");
   expect(yaml.text).toContain("pay: 1.50");
+  // Saved at once: the file holds the new result, although the old one may still be on screen.
   await page.getByRole("button", { name: "Swap direction" }).click();
   const back = await savedDocument(page);
   expect(back.name).toBe("crew.json");
-  expect(back.text).toContain("12345678901234567890");
+  expect(back.text).toContain('"id": 12345678901234567890');
   await page.getByRole("group", { name: "Output format" }).getByRole("button", { name: "TypeScript" }).click();
-  await expect(page.getByRole("textbox", { name: "Output" })).toContainText("export interface");
+  await expect(output).toContainText("export interface");
   await open(page, file("boats.csv", "name;seats\nMaybe;18\nSecond Try;120\n", "text/csv"));
   await page.getByRole("group", { name: "Output format" }).getByRole("button", { name: "JSON", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Output" })).toContainText('"seats": 120');
+  await expect(output).toContainText('"seats": 120');
 });
 
 test("a schema from the data finds what breaks it", async ({ page }) => {

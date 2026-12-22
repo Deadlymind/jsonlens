@@ -1,20 +1,20 @@
 "use client";
 import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronsUpDown, Copy, Ellipsis, Eraser, FileInput, FilePen, FileText, FolderOpen, GitCompareArrows } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { FieldHandle } from "@/components/editor/code-field";
-import { CodeLines } from "@/components/ui/code-lines";
+import { useSize } from "@/components/map/use-glide";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { useMedia } from "@/components/ui/use-media";
 import { useLate } from "@/components/ui/use-late";
 import { useVirtual } from "@/components/ui/use-virtual";
 import { t } from "@/i18n";
-import { copy } from "@/kit";
-import { attempt } from "@/lib/attempt";
+import { useCommands } from "@/kit";
 import type { DiffRow } from "@/lib/json/diff";
-import { paint } from "@/lib/json/paint";
 import { countLabel, numberLabel, pathLabel, placeLabel, say, sayTrouble } from "@/lib/words";
+import { Half, Strip, WholeRow } from "./compare-rows";
 import { useAnswer } from "./desk";
+import { copyPatch } from "./export-menu";
 import type { Compared, Outcome } from "./use-comparison";
 import type { Opening } from "./use-opening";
 import { Views } from "./views";
@@ -28,53 +28,6 @@ const PARTS = [
   { id: "right", name: "Changed", Icon: FilePen },
   { id: "result", name: "Differences", Icon: GitCompareArrows },
 ] as const;
-
-const WORDS = { added: "Added", removed: "Removed", changed: "Changed value", same: "" } as const;
-const SIGNS = { added: "+", removed: "−", changed: "~", same: "" } as const;
-
-/** One side of a line: its number is left out on purpose, because both texts are laid out afresh for comparing. */
-function Half({ row, side }: { row: DiffRow; side: "left" | "right" }) {
-  const text = row[side];
-  const { kind } = row;
-  const touched = kind !== "same" && text !== null;
-  return (
-    <div role="cell" className={text === null ? "half void" : touched ? `half ${kind === "changed" ? (side === "left" ? "removed" : "added") : kind}` : "half"}>
-      {touched ? (
-        <>
-          <i aria-hidden="true">{SIGNS[kind]}</i>
-          <span className="sr">{t(WORDS[kind])}: </span>
-        </>
-      ) : null}
-      {text === null ? null : (
-        <span className="half-text" style={{ paddingInlineStart: `${row.depth * 2}ch` }}>
-          <CodeLines lines={[{ indent: 0, tokens: paint(text) }]} />
-          {row.fold ? <em>{row.fold.list ? countLabel(row.fold.count, "{count} item", "{count} items") : countLabel(row.fold.count, "{count} key", "{count} keys")}</em> : null}
-        </span>
-      )}
-    </div>
-  );
-}
-
-/** Where the differences lie in the whole result: one mark for each, in the strip beside it. */
-function Strip({ outcome, narrow, total, onGo }: { outcome: Outcome; narrow: boolean; total: number; onGo: (change: number) => void }) {
-  // Neighbours that would fall onto the same pixel are one mark.
-  const marks = useMemo(() => {
-    const out: { at: number; kind: string; change: number }[] = [];
-    outcome.changes.forEach(({ kind, row, line }, change) => {
-      const at = Math.round(((narrow ? line : row) / Math.max(1, total)) * 400) / 4;
-      const last = out.at(-1);
-      if (!last || last.at !== at || last.kind !== kind) out.push({ at, kind, change });
-    });
-    return out;
-  }, [outcome, narrow, total]);
-  return (
-    <div className="strip" aria-hidden="true">
-      {marks.map(({ at, kind, change }) => (
-        <button key={change} type="button" tabIndex={-1} className={kind} style={{ top: `${at}%` }} onClick={() => onGo(change)} />
-      ))}
-    </div>
-  );
-}
 
 interface SideProps {
   title: string;
@@ -130,6 +83,20 @@ function Patch({ compared }: { compared: Compared }) {
   return text === null ? <p className="pane-empty">Working…</p> : <CodeField label={t("JSON Patch")} notation="json" value={text} readOnly />;
 }
 
+/** The row somebody went to: one that belongs to a difference, or one that is folded away. */
+interface Chosen {
+  of: Outcome;
+  /** Position in the list of differences, -1 for something that did not change. */
+  change: number;
+  kind: DiffRow["kind"];
+  left: number;
+  right: number;
+  depth: number;
+  index: number;
+  /** The view of it in full was closed. */
+  closed?: boolean;
+}
+
 /** Two documents, value by value. What stayed the same is folded away, what changed stands side by side. */
 export function CompareTool({ comparison, compared, onChange, opening }: { comparison: Comparison; compared: Compared; onChange: (next: Comparison) => void; opening: Opening }) {
   const { left, right, full, byPosition, away } = comparison;
@@ -138,8 +105,7 @@ export function CompareTool({ comparison, compared, onChange, opening }: { compa
   const coarse = useMedia("(pointer: coarse)");
   const height = coarse ? 28 : 23;
   const [face, setFace] = useState<"lines" | "patch">("lines");
-  const [now, setNow] = useState<{ of: Outcome | null; change: number }>({ of: null, change: -1 });
-  const at = now.of === outcome ? now.change : -1;
+  const [chosen, setChosen] = useState<Chosen | null>(null);
   /** The part that a phone shows. Whoever has two documents wants to see the result first. */
   const [part, setPart] = useState<Part>(right.text.trim() ? "result" : "right");
 
@@ -150,13 +116,48 @@ export function CompareTool({ comparison, compared, onChange, opening }: { compa
   const rows = useAnswer(engine, good, narrow ? "compareLines" : "compareRows", input) ?? [];
   const same = good !== null && good.added + good.removed + good.changed === 0;
 
+  // ---- one row at a time ----
+  const here = chosen && chosen.of === good ? chosen : null;
+  const at = here?.change ?? -1;
+  const current = good && at >= 0 ? good.changes[at] : null;
+  const some = Boolean(good?.changes.length);
   const go = (change: number) => {
     if (!good?.changes.length) return;
     const next = (change + good.changes.length) % good.changes.length;
-    setNow({ of: outcome, change: next });
-    show(narrow ? good.changes[next].line : good.changes[next].row, "center");
+    const { kind, left, right, path, row, line } = good.changes[next];
+    const index = narrow ? line : row;
+    setChosen({ of: good, change: next, kind, left, right, depth: path.length, index });
+    show(index, "center");
   };
-  const current = good && at >= 0 ? good.changes[at] : null;
+
+  // What is too long for its row, or folded away, stands below in full.
+  const pane = useRef<HTMLElement>(null);
+  const size = useSize(pane);
+  /** Letters that fit into one side of a row. */
+  const room = Math.floor((((size?.width ?? 1100) - 16) / (narrow ? 1 : 2) - 42) / (narrow ? 8.7 : 8.1));
+  const wholeInput = useMemo((): [{ left: number; right: number }] | null => (here ? [{ left: here.left, right: here.right }] : null), [here]);
+  const whole = useAnswer(engine, good, "compareWhole", wholeInput);
+  const open = here !== null && !here.closed && whole !== null && (here.change < 0 || whole.longest + 2 * here.depth > room);
+  const choose = (row: DiffRow, index: number) => {
+    // Somebody marked words to copy them.
+    if (!good || getSelection()?.isCollapsed === false) return;
+    const { change, leftNode: left, rightNode: right, depth, fold } = row;
+    if (change < 0 && !fold && (row.left ?? "").length + 2 * depth <= room) return;
+    const again = open && here.left === left && here.right === right;
+    setChosen({ of: good, change, kind: change < 0 ? "same" : good.changes[change].kind, left, right, depth, index, closed: again });
+  };
+  // The rows get smaller for it. The chosen one stays in sight.
+  const stay = useEffectEvent(() => {
+    if (here) show(here.index);
+  });
+  useEffect(() => {
+    if (open) stay();
+  }, [open, here]);
+
+  useCommands([
+    { id: "next-difference", title: t("Next difference"), group: t("Go to"), keys: "n", when: some, run: () => go(at + 1) },
+    { id: "previous-difference", title: t("Previous difference"), group: t("Go to"), keys: "p", when: some, run: () => go(at < 0 ? -1 : at - 1) },
+  ]);
   const swap = () => onChange({ ...comparison, left: right, right: left });
 
   return (
@@ -193,7 +194,7 @@ export function CompareTool({ comparison, compared, onChange, opening }: { compa
         <Side title="Changed" side="right" value={right} error={outcome?.errors[1] ?? null} opening={opening} onSwap={swap} onChange={(next) => onChange({ ...comparison, right: next })} />
       </div>
 
-      <section className="pane compare-result" data-part="result" aria-label="Differences">
+      <section ref={pane} className="pane compare-result" data-part="result" aria-label="Differences">
         <div className="pane-head">
           <span className="faces" role="group" aria-label="Show the differences as">
             <button type="button" aria-pressed={face === "lines"} onClick={() => setFace("lines")}>
@@ -212,16 +213,16 @@ export function CompareTool({ comparison, compared, onChange, opening }: { compa
                   </>
                 ) : null}
               </p>
-              <button type="button" className="icon-btn" aria-label="Previous difference" title="Previous difference" disabled={!good?.changes.length} onClick={() => go(at < 0 ? -1 : at - 1)}>
+              <button type="button" className="icon-btn" aria-label="Previous difference" title="Previous difference" disabled={!some} onClick={() => go(at < 0 ? -1 : at - 1)}>
                 <ArrowUp size={18} aria-hidden="true" />
               </button>
-              <button type="button" className="icon-btn" aria-label="Next difference" title="Next difference" disabled={!good?.changes.length} onClick={() => go(at + 1)}>
+              <button type="button" className="icon-btn" aria-label="Next difference" title="Next difference" disabled={!some} onClick={() => go(at + 1)}>
                 <ArrowDown size={18} aria-hidden="true" />
               </button>
             </div>
           ) : null}
           {face === "patch" && good ? (
-            <button type="button" className="icon-btn" aria-label="Copy as JSON Patch" title="Copy as JSON Patch" onClick={() => void attempt(async () => copy(await engine.ask("patch"), t("JSON Patch copied")))}>
+            <button type="button" className="icon-btn" aria-label="Copy as JSON Patch" title="Copy as JSON Patch" onClick={() => void copyPatch(compared)}>
               <Copy size={17} aria-hidden="true" />
             </button>
           ) : null}
@@ -236,17 +237,22 @@ export function CompareTool({ comparison, compared, onChange, opening }: { compa
           <div className="compare-stage">
             <div ref={attach} className="rows" role="table" tabIndex={0} aria-label={t("Differences")} aria-rowcount={count} data-user-content="" translate="no">
               <div role="rowgroup" style={{ height: count * height }}>
-                {rows.map((row, k) => (
-                  <div key={from + k} role="row" aria-rowindex={from + k + 1} className={row.change >= 0 && row.change === at ? "line now" : "line"} style={{ top: (from + k) * height, height }}>
-                    {narrow ? <Half row={row} side={row.right === null ? "left" : "right"} /> : <><Half row={row} side="left" /><Half row={row} side="right" /></>}
-                  </div>
-                ))}
+                {rows.map((row, k) => {
+                  const now = here !== null && (row.change >= 0 ? row.change === at : at < 0 && row.leftNode === here.left && row.rightNode === here.right);
+                  return (
+                    <div key={from + k} role="row" aria-rowindex={from + k + 1} className={now ? "line now" : "line"} style={{ top: (from + k) * height, height }} onClick={() => choose(row, from + k)}>
+                      {narrow ? null : <Half row={row} side="left" room={room} />}
+                      <Half row={row} side={narrow && row.right === null ? "left" : "right"} room={room} />
+                    </div>
+                  );
+                })}
               </div>
             </div>
-            {good && good.changes.length ? <Strip outcome={good} narrow={narrow} total={count} onGo={go} /> : null}
+            {good && some ? <Strip outcome={good} narrow={narrow} total={count} onGo={go} /> : null}
             {trouble ? <p className="pane-empty">{sayTrouble(trouble)}</p> : same ? <p className="pane-empty over">The documents are identical (ignoring key order and whitespace)</p> : !outcome && !busy ? <p className="pane-empty">Paste, open or drop two documents. Their differences appear here.</p> : outcome && !good ? <p className="pane-empty">Mend the marked side first: only valid JSON can be compared.</p> : null}
           </div>
         )}
+        {face === "lines" && open ? <WholeRow whole={whole} kind={here.kind} onClose={() => setChosen({ ...here, closed: true })} /> : null}
         {good?.truncated ? <p className="table-facts">Display shortened: too many rows to list</p> : null}
       </section>
       <Views list={PARTS} shown={part} onShow={setPart} />

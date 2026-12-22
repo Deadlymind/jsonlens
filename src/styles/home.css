@@ -400,7 +400,6 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="
   background: var(--panel);
   color: var(--ink);
   font-size: 16px;
-  direction: ltr;
 }
 .question-list {
   display: grid;

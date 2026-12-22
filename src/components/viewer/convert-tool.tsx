@@ -4,11 +4,10 @@ import dynamic from "next/dynamic";
 import { useRef, useState, type ReactNode } from "react";
 import type { FieldHandle } from "@/components/editor/code-field";
 import { t } from "@/i18n";
-import { copy } from "@/kit";
-import type { Notation } from "@/lib/files";
-import type { Delimiter } from "@/lib/json/table";
+import { NOTATIONS, type Notation } from "@/lib/files";
 import type { Indent } from "@/lib/json/write";
 import { sayTrouble } from "@/lib/words";
+import { SEPARATORS, copyConverted, openConverted } from "./export-menu";
 import type { Opening } from "./use-opening";
 import type { Converted } from "./use-conversion";
 import { Views } from "./views";
@@ -25,13 +24,6 @@ const TO: readonly Target[] = ["json", "lines", "yaml", "csv", "types"];
 const EDITOR = { json: "json", lines: "json", yaml: "yaml", csv: "csv", types: "types" } as const;
 const PASTE = { json: "Paste JSON here, or open a file", yaml: "Paste YAML here, or open a file", csv: "Paste CSV here, or open a file" };
 const WAITS: Record<Target, string> = { json: "The JSON output appears here", lines: "The JSON Lines output appears here", yaml: "The YAML output appears here", csv: "The CSV output appears here", types: "The TypeScript output appears here" };
-
-const SEPARATORS: readonly [Delimiter, string][] = [
-  [",", "Comma ,"],
-  [";", "Semicolon ;"],
-  ["\t", "Tab"],
-  ["|", "Pipe |"],
-];
 
 function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
@@ -80,8 +72,6 @@ function Notations<T extends string>({ word, label, value, list, names, onChange
   );
 }
 
-const FROM_NAMES: Record<Notation, string> = { json: "JSON", yaml: "YAML", csv: "CSV" };
-
 /** One notation in, another one out. Every digit survives the way. */
 export function ConvertTool({ conversion, converted, onChange, opening }: { conversion: Conversion; converted: Converted; onChange: (next: Conversion) => void; opening: Opening }) {
   const field = useRef<FieldHandle>(null);
@@ -121,7 +111,7 @@ export function ConvertTool({ conversion, converted, onChange, opening }: { conv
           label="Input format"
           value={from}
           list={FROM}
-          names={FROM_NAMES}
+          names={NOTATIONS}
           // Nobody chooses an input to get the same thing back. For new spacing or another separator it can still be chosen.
           onChange={(next) => onChange({ ...conversion, from: next, to: next === to ? (next === "json" ? "yaml" : "json") : to })}
         />
@@ -183,12 +173,12 @@ export function ConvertTool({ conversion, converted, onChange, opening }: { conv
             {output?.text ? name : ""}
           </span>
           {to === "json" || to === "lines" ? (
-            <button type="button" className="btn small" disabled={!output?.text} onClick={() => output && opening.open({ name, text: output.text })}>
+            <button type="button" className="btn small" disabled={!output?.text} onClick={() => void openConverted(conversion, converted, opening.open)}>
               <ArrowUpRight size={16} aria-hidden="true" />
               Open in Inspect
             </button>
           ) : null}
-          <button type="button" className="icon-btn" aria-label="Copy the result" title="Copy the result" disabled={!output?.text} onClick={() => void copy(output?.text ?? "", t("Result copied"))}>
+          <button type="button" className="icon-btn" aria-label="Copy the result" title="Copy the result" disabled={!output?.text} onClick={() => void copyConverted(converted)}>
             <Copy size={17} aria-hidden="true" />
           </button>
         </div>

@@ -54,7 +54,7 @@ function Glass({ seen }: { seen: Seen }) {
   }
   const { around } = seen;
   return (
-    <pre className="lens-code fault">
+    <pre className="lens-code torn">
       {around.lines.map((line, k) => (
         <div key={k} className={k === around.at ? "fault-line" : undefined}>
           <i>{around.first + k}</i>

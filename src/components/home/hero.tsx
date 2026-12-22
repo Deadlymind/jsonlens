@@ -13,13 +13,14 @@ import { PasteDialog } from "@/components/ui/paste-dialog";
 import { t } from "@/i18n";
 import { isWriting, toast, useCommands, useIntake } from "@/kit";
 import { JsonDocument } from "@/lib/document";
-import { readCsv, readYaml } from "@/lib/engine";
 import { attempt, messageOf } from "@/lib/attempt";
-import { ACCEPT, hintOf, notationOf, readText } from "@/lib/files";
+import { ACCEPT, hintOf } from "@/lib/files";
 import { handOver } from "@/lib/handover";
+import { asJson, fromFile, fromText, type Incoming } from "@/lib/incoming";
 import type { Fix } from "@/lib/json/mend";
 import { toPointer, type PathSegment } from "@/lib/json/paths";
 import { brokenFerry, ferry, LARGE, WRECK } from "@/lib/samples";
+import { useClose } from "@/lib/use-close";
 import { countLabel, factsLabel, placeLabel, say, shareLabel, sizeLabel, timeLabel } from "@/lib/words";
 import { useLocale } from "@/use-locale";
 import { firstScenes, fitWords, paintScene, type Scene } from "./scene";
@@ -60,6 +61,7 @@ export function Hero() {
   useLocale();
   const router = useRouter();
   const [doc] = useState(() => new JsonDocument().begin(ferry(), FERRY, REST));
+  useClose(doc);
   const { version } = useSyncExternalStore(doc.subscribe, doc.snapshot, doc.snapshot);
   const sheet = useSheet();
   const area = useRef<HTMLDivElement>(null);
@@ -137,14 +139,14 @@ export function Hero() {
     }
   };
 
+  const bring = async (what: Incoming) => {
+    const { name, text } = await asJson(what);
+    show(text, name, "own");
+  };
   const take = async (file: File) => {
     setBusy(t("Reading {name}", { name: file.name }));
     try {
-      const text = await readText(file);
-      const notation = notationOf(file.name);
-      const name = notation === "json" ? file.name : file.name.replace(/\.[^.]+$/, ".json");
-      const json = notation === "yaml" ? await readYaml(text) : notation === "csv" ? await readCsv(text, { delimiter: "auto", header: true, nested: true, detect: true }) : text;
-      show(json, name, "own");
+      await bring(await fromFile(file));
     } catch (error) {
       toast.error(messageOf(error));
     } finally {
@@ -154,7 +156,7 @@ export function Hero() {
 
   const { pick, field } = useIntake({ accept: ACCEPT, dropText: t("Drop the file to see its map"), onFiles: ([file]) => void take(file) });
 
-  const paste = (text: string) => show(text, "pasted.json", "own");
+  const paste = (text: string) => void attempt(() => bring(fromText(text)));
   const onText = useEffectEvent((event: ClipboardEvent | DragEvent, data: DataTransfer | null) => {
     if (event.defaultPrevented || isWriting(event.target) || data?.files.length) return;
     const text = data?.getData("text/plain") ?? "";
@@ -187,7 +189,7 @@ export function Hero() {
   useCommands([
     { id: "open-map", title: t("Open this in the viewer"), run: () => open(path) },
     { id: "open-file", title: t("Choose a file"), keys: "mod+o", run: pick },
-    { id: "paste-json", title: t("Paste JSON"), run: () => setPasting(true) },
+    { id: "paste-json", title: t("Paste JSON, YAML or CSV"), run: () => setPasting(true) },
     { id: "undo", title: t("Undo"), keys: "mod+z", when: fixes !== null, run: undo },
   ]);
 
@@ -264,7 +266,7 @@ export function Hero() {
       </div>
 
       {field}
-      {pasting ? <PasteDialog title="Paste JSON" action="Draw the map" onText={paste} onClose={() => setPasting(false)} /> : null}
+      {pasting ? <PasteDialog title={t("Paste JSON, YAML or CSV")} action="Draw the map" onText={paste} onClose={() => setPasting(false)} /> : null}
     </section>
   );
 }

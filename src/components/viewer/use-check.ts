@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import type { JsonDocument } from "@/lib/document";
-import { Engine } from "@/lib/engine";
 import type { InferOptions } from "@/lib/json/schema";
 import type { Session } from "@/lib/json/session";
+import { useEngine } from "@/lib/use-close";
 import { useDocument } from "@/lib/use-document";
 import { pathLabel, sayFault } from "@/lib/words";
 import { stampOf, useAnswer } from "./desk";
@@ -35,7 +35,7 @@ export function useCheck(doc: JsonDocument, schema: string, active: boolean): Ch
  * checked against, so every change that bends the shape of the data shows up.
  */
 export function useOwnSchema(doc: JsonDocument, options: InferOptions, active: boolean): string {
-  const [engine] = useState(() => new Engine());
+  const engine = useEngine();
   const { opened, hint } = doc.meta;
   const unchanged = doc.text === opened;
   const [last, setLast] = useState<{ of: string; text: string } | null>(null);

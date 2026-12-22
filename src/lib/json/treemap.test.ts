@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { eventLog } from "../samples";
 import { titleOf } from "./labels";
 import { nodeAtPath, scan } from "./scan";
-import { GROUP, blockAt, blockOf, blockToward, layoutMap, squarify, wholePlace, type Block } from "./treemap";
+import { GROUP, blockAt, blockOf, blockToward, layoutMap, mixOf, spanOf, squarify, wholePlace, type Block } from "./treemap";
 
 const area = (block: { w: number; h: number }) => block.w * block.h;
 
@@ -109,6 +109,27 @@ describe("the map", () => {
     const none = scan("[]");
     expect(layoutMap(none, wholePlace(none), 100, 100).blocks).toHaveLength(1);
     expect(layoutMap(scan(""), { node: 0, from: 0, to: 0 }, 100, 100).blocks).toHaveLength(0);
+  });
+});
+
+describe("a run of items", () => {
+  const doc = scan(JSON.stringify({ words: ["a", "b", 3, 4, [5, "c"], true, null], more: 1 }));
+  const words = nodeAtPath(doc, ["words"]);
+  const texts = (from: number, to: number) => {
+    const [first, last] = spanOf(doc, { node: words, from, to });
+    return Array.from({ length: last - first }, (_, k) => doc.text.slice(doc.start[first + k], doc.end[first + k]));
+  };
+  it("reaches from its first value to its last, with everything inside", () => {
+    expect(texts(1, 3)).toEqual(['"b"', "3"]);
+    expect(texts(4, 6)).toEqual(['[5,"c"]', "5", '"c"', "true"]);
+    expect(texts(6, 7)).toEqual(["null"]);
+    expect(spanOf(doc, wholePlace(doc, words))).toEqual([words, words + doc.size[words]]);
+    expect(spanOf(doc, wholePlace(doc))).toEqual([0, doc.length]);
+  });
+  it("has shares of its own", () => {
+    expect(mixOf(doc, ...spanOf(doc, { node: words, from: 0, to: 2 }))).toEqual([1, 0, 0, 0]);
+    expect(mixOf(doc, ...spanOf(doc, { node: words, from: 2, to: 4 }))).toEqual([0, 1, 0, 0]);
+    expect(mixOf(doc, ...spanOf(doc, { node: words, from: 6, to: 7 }))).toEqual([0, 0, 0, 1]);
   });
 });
 

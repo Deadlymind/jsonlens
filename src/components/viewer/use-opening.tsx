@@ -5,32 +5,19 @@ import { locale, t } from "@/i18n";
 import { isWriting, toast, useIntake } from "@/kit";
 import { attempt } from "@/lib/attempt";
 import type { JsonDocument } from "@/lib/document";
-import { readCsv, readYaml } from "@/lib/engine";
-import { ACCEPT, hintOf, notationOf, readText, type Notation } from "@/lib/files";
+import { ACCEPT, NOTATIONS, hintOf, stem } from "@/lib/files";
 import { takeOver } from "@/lib/handover";
+import { asJson, fromFile, fromText, type Incoming } from "@/lib/incoming";
 import { fromPointer } from "@/lib/json/paths";
 import { LARGE, WRECK, brokenFerry, csvSample, inLanguage, orderAfter, orderBefore, sampleName, samples, yamlSample } from "@/lib/samples";
 import { sizeLabel } from "@/lib/words";
 import { sayWithUndo } from "./actions";
 import type { Tool } from "./desk";
 import type { Drafts, KeptDocument, Works } from "./use-drafts";
-import { newConversion, stem, type Checking, type Comparison, type Conversion, type Named } from "./work";
-
-interface Incoming extends Named {
-  notation: Notation;
-}
+import type { Checking, Comparison, Conversion, Named } from "./work";
 
 const LARGE_NAME = "event-log.json";
-const NAMES: Record<Notation, string> = { json: "JSON", yaml: "YAML", csv: "CSV" };
 const NOTHING: Named = { name: "", text: "" };
-
-const incoming = async (file: File): Promise<Incoming> => ({ name: file.name, text: await readText(file), notation: notationOf(file.name) });
-
-/** Whatever it was, as JSON. */
-async function asJson({ name, text, notation }: Incoming): Promise<Named> {
-  if (notation === "json") return { name, text };
-  return { name: `${stem(name)}.json`, text: notation === "yaml" ? await readYaml(text) : await readCsv(text, newConversion.reading) };
-}
 
 const isSchema = ({ name, text }: Named) => /\.schema\.json$/i.test(name) || /^\s*\{[^{}]{0,400}"\$schema"\s*:\s*"[^"]*json-schema/.test(text);
 
@@ -114,7 +101,7 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
   };
 
   /** A text for converting. It never goes to the notation that it already has. */
-  const convertThis = ({ name, text, notation }: Incoming, to = conversion.to) => {
+  const convertThis = ({ name, text, notation }: Named & Pick<Incoming, "notation">, to = conversion.to) => {
     const other = notation === "json" ? "yaml" : "json";
     setConversion({ ...conversion, input: { name, text }, from: notation, to: to === notation ? other : to });
   };
@@ -122,12 +109,16 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
   const receive = async (list: Incoming[], side?: "left" | "right" | null) => {
     const [first] = list;
     if (tool === "compare") compareThese(await Promise.all(list.map(asJson)), side);
-    else if (tool === "convert") convertThis(first);
-    else if (tool === "schema" && first.notation === "json" && isSchema(first)) setChecking({ ...checking, schema: { name: first.name, text: first.text } });
+    else if (tool === "convert") {
+      // A text that could be anything is what was chosen here.
+      const plain = first.guessed && first.notation === "json" && !/^\s*[[{"]/.test(first.text);
+      convertThis(plain ? { ...first, name: `${stem(first.name)}.${conversion.from}`, notation: conversion.from } : first);
+    } else if (tool === "schema" && first.notation === "json" && isSchema(first)) setChecking({ ...checking, schema: { name: first.name, text: first.text } });
     else {
-      open(await asJson(first));
-      if (first.notation === "json") return;
-      toast.info(t("{name} was read as {format} and is JSON now.", { name: first.name, format: NAMES[first.notation] }), {
+      const read = await asJson(first);
+      open(read);
+      if (read.from === "json") return;
+      toast.info(t("{name} was read as {format} and is JSON now.", { name: first.name, format: NOTATIONS[read.from] }), {
         id: "read-as",
         duration: 12_000,
         action: {
@@ -149,14 +140,11 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
     dropText: tool === "compare" ? t("Drop one or two files to compare them") : t("Drop the file to open it"),
     onFiles: (files, how) => {
       const side = how === "picked" ? asked.current : null;
-      void during(t("Reading {name}", { name: files[0].name }), async () => receive(await Promise.all(files.slice(0, 2).map(incoming)), side));
+      void during(t("Reading {name}", { name: files[0].name }), async () => receive(await Promise.all(files.slice(0, 2).map(fromFile)), side));
     },
   });
 
-  const takeText = (text: string) => {
-    const notation = tool === "convert" ? conversion.from : "json";
-    void attempt(() => receive([{ name: `pasted.${notation}`, text, notation }]));
-  };
+  const takeText = (text: string) => void attempt(() => receive([fromText(text)]));
   const onText = useEffectEvent((event: ClipboardEvent | DragEvent, data: DataTransfer | null) => {
     if (event.defaultPrevented || isWriting(event.target) || data?.files.length || document.querySelector("dialog:modal")) return;
     const text = data?.getData("text/plain") ?? "";
@@ -253,7 +241,7 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
     field: (
       <>
         {intake.field}
-        {pasting ? <PasteDialog title={tool === "convert" ? t("Paste {format}", { format: NAMES[conversion.from] }) : t("Paste JSON")} action={t("Open")} onText={takeText} onClose={() => setPasting(false)} /> : null}
+        {pasting ? <PasteDialog title={t("Paste JSON, YAML or CSV")} action={t("Open")} onText={takeText} onClose={() => setPasting(false)} /> : null}
       </>
     ),
   };

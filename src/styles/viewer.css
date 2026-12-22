@@ -75,6 +75,7 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
+  min-height: 50px;
   padding-block: 5px;
 }
 /* The words drop out of sight when there is no room for them. The picture stays. */
@@ -638,15 +639,6 @@ button.row-toggle:hover {
   margin-inline: 3px;
   background: var(--none-block);
 }
-.row-kind.b-text {
-  background: var(--text-block);
-}
-.row-kind.b-number {
-  background: var(--number-block);
-}
-.row-kind.b-bool {
-  background: var(--bool-block);
-}
 .row-holds {
   flex: none;
   width: 17px;
@@ -809,7 +801,7 @@ button.row-toggle:hover {
   outline-offset: -2px;
 }
 .map-area .lens {
-  --d: clamp(230px, min(56cqw, 60cqh), 320px);
+  --d: clamp(250px, min(62cqw, 68cqh), 340px);
   --x: 0.5;
   --y: 0.5;
   transition: opacity 120ms;
@@ -822,7 +814,14 @@ button.row-toggle:hover {
     opacity: 0;
   }
 }
-/* Small lenses need larger letters on the rim. */
+/* Small lenses need larger letters, in the glass and on the rim. */
+.map-area .lens-code:not(.torn) {
+  font-size: calc(var(--d) * 0.0425);
+  line-height: 1.36;
+}
+.map-area .lens-code.torn {
+  font-size: calc(var(--d) * 0.041);
+}
 .map-area .lens-path {
   font-size: 15.5px;
 }
@@ -841,10 +840,10 @@ button.row-toggle:hover {
 }
 .pane > .legend {
   flex: none;
-  gap: 2px 18px;
+  gap: 2px 13px;
   min-height: 40px;
   padding: 7px var(--pad);
-  font-size: 14.5px;
+  font-size: 14px;
 }
 .pane > .legend .swatch {
   width: 13px;
@@ -869,6 +868,9 @@ button.row-toggle:hover {
   align-items: center;
   gap: 7px;
   font-weight: 650;
+}
+.status-state:empty {
+  margin-inline-end: -24px;
 }
 .status ul {
   display: flex;
@@ -942,7 +944,6 @@ button.row-toggle:hover {
   position: sticky;
   z-index: 2;
   top: 0;
-  height: 72px;
   background: var(--deep-1);
 }
 .grid-corner {
@@ -994,6 +995,16 @@ button.row-toggle:hover {
   border: 1px solid var(--edge);
   background: var(--panel);
   font-size: 13.5px;
+}
+/* What is in the column, drawn to scale. */
+.grid-share {
+  display: flex;
+  flex: none;
+  height: 5px;
+  background: var(--deep-3);
+}
+.grid-share > .holds {
+  background: var(--edge);
 }
 .grid-column > input::placeholder {
   color: var(--ink-2);
@@ -1264,17 +1275,24 @@ button.row-toggle:hover {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
-  padding-inline: 30px 10px;
+  padding: 0 10px 0 30px;
   line-height: 23px;
   text-overflow: ellipsis;
   white-space: nowrap;
+  direction: ltr;
 }
 .half + .half {
-  border-inline-start: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+/* Right to left the original is on the right, but what it says still runs from left to right. */
+[dir="rtl"] .half + .half {
+  border-width: 0 1px 0 0;
+  border-style: solid;
+  border-color: var(--line);
 }
 .half > i {
   position: absolute;
-  inset-inline-start: 10px;
+  left: 10px;
   font-style: normal;
   font-weight: 700;
 }
@@ -1296,13 +1314,45 @@ button.row-toggle:hover {
 .half.void {
   background: repeating-linear-gradient(135deg, transparent 0 5px, var(--deep-1) 5px 7px);
 }
-.half .code-line {
-  display: inline;
+.half mark {
+  background: color-mix(in srgb, currentColor 24%, transparent);
+  color: inherit;
+}
+.half.added mark {
+  background: color-mix(in srgb, var(--added) 26%, transparent);
+}
+.half.removed mark {
+  background: color-mix(in srgb, var(--removed) 26%, transparent);
 }
 .half em {
   margin-inline-start: 1ch;
   color: var(--ink-2);
   font-style: normal;
+  unicode-bidi: plaintext;
+}
+/* Both sides of the chosen row in full, below the rows. */
+.whole {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+  max-height: 44%;
+  overflow: auto;
+  border-top: 2px solid var(--ink);
+  font: 500 13.5px/1.6 var(--data);
+  font-stretch: 75%;
+}
+.whole:focus-visible {
+  outline-offset: -3px;
+}
+.whole > .half {
+  padding-block: 9px 11px;
+  line-height: inherit;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.whole > .icon-btn {
+  position: sticky;
+  top: 0;
 }
 .compare .strip {
   position: relative;
@@ -1580,6 +1630,7 @@ button.row-toggle:hover {
   }
   .tool-switch {
     display: inline-flex;
+    flex: none;
     align-items: center;
     gap: 6px;
     min-height: 44px;
@@ -1589,6 +1640,7 @@ button.row-toggle:hover {
     background: none;
     font-size: 18px;
     font-weight: 700;
+    white-space: nowrap;
   }
 }
 
@@ -1697,7 +1749,8 @@ button.row-toggle:hover {
     display: none;
   }
   .inspect > .pane,
-  .schema > .pane {
+  .schema > .pane,
+  .schema > .pane + .pane {
     grid-area: pane;
     border: 0;
   }
@@ -1759,7 +1812,7 @@ button.row-toggle:hover {
     font-size: 16px;
   }
   .map-area .lens {
-    --d: clamp(200px, min(68cqw, 56cqh), 300px);
+    --d: clamp(210px, min(72cqw, 60cqh), 310px);
   }
   .map-area .lens-path {
     font-size: 17px;
@@ -1836,6 +1889,22 @@ button.row-toggle:hover {
   }
   .half {
     line-height: 28px;
+  }
+  .whole {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    max-height: 50%;
+    font-size: 14.5px;
+  }
+  .whole > .half {
+    grid-column: 1;
+  }
+  .whole > .half.void {
+    display: none;
+  }
+  .whole > .icon-btn {
+    grid-area: 1 / 2;
+    width: 44px;
+    height: 44px;
   }
 
   .convert {

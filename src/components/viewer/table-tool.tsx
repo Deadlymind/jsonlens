@@ -1,6 +1,7 @@
 "use client";
 import { ArrowDown, ArrowDownUp, ArrowUp, Columns3, FilterX } from "lucide-react";
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { blockTone } from "@/components/map/layers";
 import { Menu, MenuItem, type MenuHandle } from "@/components/ui/menu";
 import { useMedia } from "@/components/ui/use-media";
 import { useVirtual } from "@/components/ui/use-virtual";
@@ -8,23 +9,22 @@ import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { ARRAY, NULL, NUMBER, TEXT } from "@/lib/json/scan";
 import type { TableCell, TableRow } from "@/lib/json/session";
+import type { Column } from "@/lib/json/table";
 import { typedOver } from "@/lib/json/typed";
 import { attempt } from "@/lib/attempt";
 import { useDocument } from "@/lib/use-document";
 import { columnWidths } from "@/lib/widths";
-import { countLabel, numberLabel, pathLabel } from "@/lib/words";
+import { countLabel, factsLabel, numberLabel, pathLabel } from "@/lib/words";
 import { changeValue, removeValue, typeOver } from "./actions";
 import { stampOf, useAnswer, useDesk } from "./desk";
 import type { TableData } from "./use-table";
 import { ValueItems } from "./value-menu";
 import type { TableView } from "./work";
 
-/** Width of a letter in a cell, and what is around the words: space, and in the head the button for sorting. */
-const LETTER = 8.15;
+/** What is around the words: space, and in the head the sign for sorting. */
 const AROUND = 23;
 const AROUND_NAME = 45;
 const LABEL = 62;
-const HEAD = 72;
 
 const toneOf = (kind: number) => (kind === TEXT ? "t-text" : kind === NUMBER ? "t-number" : kind === NULL ? "t-null" : kind > NUMBER ? "t-bool" : kind < 0 ? "none" : "t-mark");
 
@@ -38,6 +38,15 @@ function revealColumn(grid: HTMLElement | null, start: number, width: number) {
 interface Spot {
   row: number;
   column: number;
+}
+
+/** What is in a column, drawn to scale: a piece for each kind of value, and nothing where rows have none. */
+function Share({ column: { kinds, filled }, rows }: { column: Column; rows: number }) {
+  return (
+    <span className="grid-share" title={factsLabel([t("{count} filled", { count: numberLabel(filled) }), t("{count} empty", { count: numberLabel(rows - filled) })])}>
+      {kinds.map((count, kind) => (count ? <i key={kind} className={kind <= ARRAY ? "holds" : `b-${blockTone(kind)}`} style={{ width: `${(count / rows) * 100}%` }} /> : null))}
+    </span>
+  );
 }
 
 /** What is typed into a cell. Enter keeps it, Escape forgets it. */
@@ -98,8 +107,12 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
   const { info, choices, shown } = table;
   const coarse = useMedia("(pointer: coarse)");
   const height = coarse ? 44 : 30;
+  /** The head has a button, a field and the bar in it. */
+  const head = coarse ? 99 : 77;
+  /** Phones show larger letters. */
+  const letter = useMedia("(max-width: 759px)") ? 8.75 : 8.15;
   const count = info?.rows ?? 0;
-  const { attach, box, element, from, to, show, page } = useVirtual(count, height, { head: HEAD, guess: 30 });
+  const { attach, box, element, from, to, show, page } = useVirtual(count, height, { head, guess: 30 });
   const menu = useRef<MenuHandle>(null);
   const [editing, setEditing] = useState<(Spot & { start: string }) | null>(null);
   const [side, setSide] = useState({ left: 0, width: 1200 });
@@ -126,13 +139,19 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
   const rowsInput = useMemo((): [{ from: number; to: number; columns: number[] }] => [{ from, to, columns: shown }], [from, to, shown]);
   const stamp = stampOf(state) && info ? info : null;
   const rows = useAnswer(doc.engine, stamp, "tableRows", rowsInput) ?? [];
-  // The first rows decide how wide the columns are. They keep that width while somebody sorts and filters.
-  const [wants, setWants] = useState<{ of: string; list: number[] } | null>(null);
+  // The first rows decide how many letters a column has room for. It keeps that width while somebody sorts and filters.
+  const [wants, setWants] = useState<{ of: string; list: { name: number; cell: number }[] } | null>(null);
   if (info && rows.length && wants?.of !== `${place} ${shown.join()}`) {
-    const list = shown.map((column, k) => Math.max((info.columns[column].key || "value").length * LETTER + AROUND_NAME, ...rows.slice(0, 60).map(({ cells }) => (cells[k]?.text.length ?? 0) * LETTER + AROUND)));
+    const list = shown.map((column, k) => ({ name: (info.columns[column].key || "value").length, cell: Math.max(...rows.slice(0, 60).map(({ cells }) => cells[k]?.text.length ?? 0)) }));
     setWants({ of: `${place} ${shown.join()}`, list });
   }
-  const widths = wants?.list.length === shown.length ? columnWidths(wants.list, side.width - LABEL) : shown.map(() => 120);
+  const widths =
+    wants?.list.length === shown.length
+      ? columnWidths(
+          wants.list.map(({ name, cell }) => Math.max(name * letter + AROUND_NAME, cell * letter + AROUND)),
+          side.width - LABEL,
+        )
+      : shown.map(() => 120);
   const starts: number[] = [];
   let total = LABEL;
   for (const width of widths) {
@@ -347,7 +366,7 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
       </div>
 
       <div ref={attach} className="grid" role="grid" tabIndex={0} dir="ltr" aria-label={t("Table")} aria-rowcount={count + 1} aria-colcount={shown.length + 1} aria-activedescendant={here ? `cell-${here.row}-${here.column}` : undefined} data-user-content="" translate="no" onKeyDown={keys}>
-        <div className="grid-head" role="row" aria-rowindex={1} style={{ width: total }}>
+        <div className="grid-head" role="row" aria-rowindex={1} style={{ width: total, height: head }}>
           <span className="grid-corner" role="columnheader" style={{ width: LABEL }}>
             <span className="sr">{t("Row")}</span>
           </span>
@@ -360,6 +379,7 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
                   {sorted === "none" ? <ArrowDownUp size={13} aria-hidden="true" className="rest" /> : sorted === "ascending" ? <ArrowUp size={14} aria-hidden="true" /> : <ArrowDown size={14} aria-hidden="true" />}
                 </button>
                 <input value={filters[key] ?? ""} placeholder={t("Filter")} aria-label={t("Filter {name}", { name: key || t("value") })} spellCheck={false} autoComplete="off" autoCapitalize="off" title={column === filled ? undefined : t("Words, =exactly, !without, >10, <=2026-01-01, = for empty")} onChange={(event) => filter(key, event.target.value)} />
+                {info ? <Share column={info.columns[column]} rows={info.all} /> : null}
               </div>
             );
           })}

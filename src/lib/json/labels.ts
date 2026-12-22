@@ -116,8 +116,8 @@ export function nameBlocks(doc: DocIndex, blocks: Block[], sx = 1, sy = 1): void
     const letters = Math.floor((w - MARGIN) / LETTER);
     const name = group ? `${block.from}–${block.to - 1}` : (nameOf(doc, block.node) ?? (block.kind <= ARRAY ? (titleOf(doc, block.node) ?? (doc.parent[block.node] < 0 ? "" : String(doc.order[block.node]))) : ""));
     if (block.kind <= ARRAY || group) {
-      if (name.length <= letters) block.name = name;
-      else if (letters >= 5) block.name = `${name.slice(0, letters - 1)}…`;
+      const cut = group ? `${block.from}…` : letters >= 5 ? `${name.slice(0, letters - 1)}…` : "";
+      block.name = name.length <= letters ? name : cut.length <= letters ? cut : "";
       continue;
     }
     if (name.length <= letters) block.name = name;

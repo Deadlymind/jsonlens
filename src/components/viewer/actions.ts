@@ -2,6 +2,8 @@ import { t } from "@/i18n";
 import { copy, toast } from "@/kit";
 import { attempt } from "@/lib/attempt";
 import type { JsonDocument, Origin } from "@/lib/document";
+import { NOTATIONS, type Notation } from "@/lib/files";
+import { asJson } from "@/lib/incoming";
 import { toDotPath, toJsonPath, toPointer } from "@/lib/json/paths";
 import { ARRAY } from "@/lib/json/scan";
 import { typedOver } from "@/lib/json/typed";
@@ -116,6 +118,19 @@ export async function layOut(doc: JsonDocument, indent: Indent, sort = false): P
 export async function relist(doc: JsonDocument, to: "lines" | "list"): Promise<void> {
   const label = to === "lines" ? t("One item on each line") : t("Lines put into one list");
   if (await attempt(() => doc.relist(to, label))) sayWithUndo(doc, label);
+}
+
+/** The open text is not JSON at all: read it as what it is. */
+export async function readAs(doc: JsonDocument, notation: Notation): Promise<void> {
+  const { text } = doc;
+  const { name } = doc.meta;
+  await attempt(async () => {
+    const read = await asJson({ name, text, notation, guessed: false });
+    if (doc.text !== text) return;
+    const label = t("Read as {format}", { format: NOTATIONS[notation] });
+    doc.apply([{ from: 0, to: text.length, insert: read.text }], { origin: "tool", label, select: 0, meta: { hint: "json", name: read.name } });
+    sayWithUndo(doc, label);
+  });
 }
 
 export async function escapeText(doc: JsonDocument, how: "escape" | "unescape"): Promise<void> {

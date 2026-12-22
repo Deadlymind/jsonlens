@@ -228,6 +228,14 @@ kbd,
   font-stretch: 75%;
   font-variant-ligatures: none;
 }
+/* Data is read from left to right in every language. */
+.data {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.data:not(input, textarea) {
+  text-align: match-parent;
+}
 .sr {
   position: absolute;
   width: 1px;
@@ -383,20 +391,20 @@ select.field {
 .choice {
   display: flex;
   flex-wrap: wrap;
+  padding-block-end: 1.5px;
+  padding-inline-start: 1.5px;
 }
 .choice > * {
   position: relative;
   min-height: 40px;
+  margin-block-end: -1.5px;
+  margin-inline-start: -1.5px;
   padding: 7px 14px;
   border: 1.5px solid var(--edge);
-  margin-inline-start: -1.5px;
   background: transparent;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
-}
-.choice > :first-child {
-  margin-inline-start: 0;
 }
 .choice > :hover {
   background: color-mix(in srgb, var(--ink) 9%, transparent);

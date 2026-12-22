@@ -1,3 +1,4 @@
+import { apart, type Part } from "./apart";
 import { toPointer, type PathSegment } from "./paths";
 import { decimal } from "./query";
 import { ARRAY, NUMBER, OBJECT, TEXT, childrenOf, nameOf, pathOf, rawOf, textOf, type DocIndex } from "./scan";
@@ -27,6 +28,8 @@ export interface DiffRow {
   change: number;
   /** An unchanged container on one line: how many things it holds, and whether it is a list. */
   fold?: { count: number; list: boolean };
+  /** What differs inside of two texts that have words in common. */
+  part?: Part | null;
 }
 
 export interface DiffResult {
@@ -387,7 +390,8 @@ export function compareDocuments(left: DocIndex, right: DocIndex, options: DiffO
     const change = record("changed", x, y);
     const one = written(left, x);
     const two = written(right, y);
-    for (let k = 0; k < Math.max(one.length, two.length); k++) push({ kind: "changed", depth, left: one[k] ?? null, right: two[k] ?? null, leftNode: x, rightNode: y, change });
+    const part = left.kind[x] === TEXT && right.kind[y] === TEXT ? apart(one[0], two[0], label(left, x).length + 1) : null;
+    for (let k = 0; k < Math.max(one.length, two.length); k++) push({ kind: "changed", depth, left: one[k] ?? null, right: two[k] ?? null, leftNode: x, rightNode: y, change, part });
   };
 
   if (left.length && right.length) walk(0, 0, 0);

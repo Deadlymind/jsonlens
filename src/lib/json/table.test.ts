@@ -24,6 +24,10 @@ describe("a list as a table", () => {
   it("has one column per name, objects taken apart", () => {
     expect(table.columns.map((column) => column.key)).toEqual(["name", "seats", "at.lat", "at.lon", "tags", "horn", "note", "at"]);
     expect(table.columns.map((column) => column.filled)).toEqual([4, 4, 2, 1, 1, 3, 1, 1]);
+    // Objects, lists, texts, numbers, true, false, null: this is what the bar under a name draws.
+    expect(table.columns[0].kinds).toEqual([0, 0, 4, 0, 0, 0, 0]);
+    expect(table.columns[5].kinds).toEqual([0, 0, 0, 0, 1, 1, 1]);
+    expect(table.columns.every(({ kinds, filled }) => kinds.reduce((sum, count) => sum + count, 0) === filled)).toBe(true);
     const cells = cellsOf(fleet, table, table.rows[1]);
     expect(Array.from(cells, (node) => cellText(fleet, node))).toEqual(["auk", "9", "60", "", "", "null", "", ""]);
     expect(readTable(fleet, boats, { nested: false, lists: false }).columns.map((column) => column.key)).toEqual(["name", "seats", "at", "tags", "horn", "note"]);

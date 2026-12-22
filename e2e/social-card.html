@@ -65,7 +65,7 @@
     position: absolute;
     top: 40px;
     inset-inline-start: 48px;
-    width: 516px;
+    width: 524px;
   }
   .card-name {
     display: flex;
@@ -77,10 +77,14 @@
   .card-text {
     height: 236px;
     margin-top: 26px;
-    font: 800 52px/1.1 var(--display);
+    font: 800 48px/1.14 var(--display);
     font-stretch: 112.5%;
     letter-spacing: -0.055em;
     text-wrap: balance;
+  }
+  /* The longest words of all. */
+  html:is([lang="pl"], [lang="ru"], [lang="tr"], [lang="uk"]) .card-text {
+    font-size: 46px;
   }
   html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .card-text {
     font-size: 50px;

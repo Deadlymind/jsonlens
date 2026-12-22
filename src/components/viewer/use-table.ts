@@ -21,6 +21,8 @@ export interface TableData {
   choices: TableChoice[];
   /** Columns that are not hidden, by their place in `info.columns`. */
   shown: number[];
+  /** The others, by their key. */
+  hidden: readonly string[];
   /** What a file of this table is called. */
   name: string;
 }
@@ -55,5 +57,5 @@ export function useTable(doc: JsonDocument, view: TableView, active: boolean): T
   const shown = useMemo(() => (info ? info.columns.flatMap(({ key }, k) => (hidden.includes(key) ? [] : [k])) : []), [info, hidden]);
   const choices = useMemo(() => (found ?? []).map(({ node, path, count }) => ({ node, path, count, key: JSON.stringify(path) })), [found]);
   const last = info?.path.at(-1);
-  return { info, choices, shown, name: last === undefined ? state.name.replace(/\.[a-z0-9]+$/i, "") : typeof last === "string" ? last : t("table") };
+  return { info, choices, shown, hidden, name: last === undefined ? state.name.replace(/\.[a-z0-9]+$/i, "") : typeof last === "string" ? last : t("table") };
 }

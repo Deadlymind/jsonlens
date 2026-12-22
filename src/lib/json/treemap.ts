@@ -334,6 +334,16 @@ export function mixOf(doc: DocIndex, first: number, last: number): Mix {
 
 export const wholePlace = (doc: DocIndex, node = 0): Place => ({ node, from: 0, to: doc.length ? doc.count[node] : 0 });
 
+/** The first value of a place and one past its last: a whole branch, or only a run of its children. */
+export function spanOf(doc: DocIndex, { node, from, to }: Place): [first: number, last: number] {
+  if (from === 0 && to >= doc.count[node]) return [node, node + doc.size[node]];
+  let first = node + 1;
+  for (let k = 0; k < from; k++) first += doc.size[first];
+  let last = first;
+  for (let k = from; k < to; k++) last += doc.size[last];
+  return [first, last];
+}
+
 /** The block that shows a value: its own, or the closest one it is hidden in. -1 when it is outside the place. */
 export function blockOf(doc: DocIndex, blocks: readonly Block[], node: number): number {
   if (node < 0 || node >= doc.length) return -1;

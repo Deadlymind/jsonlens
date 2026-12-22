@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Engine, readCsv, readYaml } from "@/lib/engine";
 import type { Exported } from "@/lib/json/session";
 import { EngineError, troubleOf, type Trouble } from "@/lib/protocol";
+import { useEngine } from "@/lib/use-close";
 import type { Conversion } from "./work";
 
 export interface Converted {
@@ -12,6 +13,8 @@ export interface Converted {
   /** Where the input is broken. */
   fault: number | null;
   busy: boolean;
+  /** The result for exactly this input, also while the one before is still on screen. Null when there is no input. */
+  finish: () => Promise<Exported | null>;
 }
 
 /** The offset of a line and a column that a parser named. */
@@ -37,7 +40,7 @@ let versions = 0;
 
 /** Converts a text a moment after it stops changing. */
 export function useConversion({ input: { name, text }, from, to, reading, writing }: Conversion, active: boolean): Converted {
-  const [engine] = useState(() => new Engine());
+  const engine = useEngine();
   const conversion = useMemo((): Conversion => ({ input: { name, text }, from, to, reading, writing }), [name, text, from, to, reading, writing]);
   const [last, setLast] = useState<{ wanted: Conversion; output: Exported | null; trouble: Trouble | null } | null>(null);
   const missing = !text.trim();
@@ -65,6 +68,17 @@ export function useConversion({ input: { name, text }, from, to, reading, writin
     };
   }, [engine, conversion, text, active, missing, done]);
 
+  const finish = async () => {
+    if (missing) return null;
+    if (done && last.output) return last.output;
+    const own = new Engine();
+    try {
+      return await convert(own, conversion, ++versions);
+    } finally {
+      own.close();
+    }
+  };
+
   // While the next answer is on its way the last one stays, but never under the name of another notation.
   const { wanted, output, trouble } = last ?? {};
   const fits = !missing && wanted !== undefined && wanted.to === to && wanted.from === from;
@@ -73,5 +87,6 @@ export function useConversion({ input: { name, text }, from, to, reading, writin
     trouble: fits && done ? (trouble ?? null) : null,
     fault: !fits || !done || !trouble ? null : trouble.fault ? trouble.fault.offset : trouble.line === undefined ? null : offsetOf(text, trouble.line, trouble.column),
     busy: active && !missing && !done,
+    finish,
   };
 }

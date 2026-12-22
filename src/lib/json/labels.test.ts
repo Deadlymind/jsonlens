@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { eventLog } from "../samples";
 import { breakLines, LETTER, LINE } from "./labels";
 import { NUMBER, scan } from "./scan";
-import { layoutMap, wholePlace } from "./treemap";
+import { GROUP, layoutMap, wholePlace } from "./treemap";
 
 describe("breaking a text into lines", () => {
   it("breaks at spaces and keeps every word whole", () => {
@@ -54,6 +55,19 @@ describe("words in blocks", () => {
       }
     }
     expect(lists).toBeGreaterThan(20);
+  });
+  it("names a run of items by both of its ends, by its first one, or not at all", () => {
+    const doc = scan(eventLog(1));
+    const seen = new Set<string>();
+    for (const [width, height] of [[1400, 860], [760, 500], [420, 640]])
+      for (const { kind, from, to, name, w } of layoutMap(doc, wholePlace(doc), width, height).blocks) {
+        if (kind !== GROUP) continue;
+        const how = [`${from}–${to - 1}`, `${from}…`, ""].indexOf(name);
+        expect(how >= 0, `${from} to ${to}: ${name}`).toBe(true);
+        expect(name.length * LETTER).toBeLessThanOrEqual(Math.max(0, w));
+        seen.add(["both", "first", "none"][how]);
+      }
+    expect(seen.size).toBeGreaterThan(1);
   });
   it("never shows a part of a number, a word or a name", () => {
     const doc = scan(JSON.stringify(Array.from({ length: 60 }, (_, k) => ({ collected: k % 3 === 0, depth: 100 * k + 0.25, name: `Boat ${k}`, note: k % 2 ? "Reverses better than it goes forward." : null }))));

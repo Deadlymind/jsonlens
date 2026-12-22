@@ -10,6 +10,8 @@ import type { Fix } from "@/lib/json/mend";
 import type { Zoom } from "@/lib/json/session";
 import { setPreferences } from "@/lib/preferences";
 import { ferry } from "@/lib/samples";
+import { stem } from "@/lib/files";
+import { useClose } from "@/lib/use-close";
 import { useDocument, usePreferences } from "@/lib/use-document";
 import { useLocale } from "@/use-locale";
 import { layOut, redo, undo } from "./actions";
@@ -30,7 +32,8 @@ import { useDrafts } from "./use-drafts";
 import { addressBrings, sampleComparison, useOpening } from "./use-opening";
 import { useTable } from "./use-table";
 import { ValueDialog } from "./value-dialog";
-import { newChecking, newComparison, newConversion, newTableView, outputName, stem, type Checking, type Comparison, type Conversion, type TableView } from "./work";
+import { useValueCommands } from "./value-menu";
+import { newChecking, newComparison, newConversion, newTableView, outputName, type Checking, type Comparison, type Conversion, type TableView } from "./work";
 
 const Wait = () => <p className="pane-empty">Working…</p>;
 const TableTool = dynamic(() => import("./table-tool").then((part) => part.TableTool), { ssr: false, loading: Wait });
@@ -133,13 +136,7 @@ export function Viewer() {
       for (const one of ["sample", "at", "from"]) asked.delete(one);
     });
   }, [past]);
-  const closing = useRef(0);
-  useEffect(() => {
-    window.clearTimeout(closing.current);
-    return () => {
-      closing.current = window.setTimeout(() => doc.close(), 0);
-    };
-  }, [doc]);
+  useClose(doc);
 
   // ---- doing things ----
   const mend = () =>
@@ -155,7 +152,7 @@ export function Viewer() {
   const exportMain = () => {
     if (tool === "table") void saveTable(doc, table);
     else if (tool === "compare") void savePatch(compared);
-    else if (tool === "convert") saveConverted(shownConversion, converted);
+    else if (tool === "convert") void saveConverted(shownConversion, converted);
     else if (tool === "schema") saveSchema(shownChecking.schema);
     else saveDocument(doc);
   };
@@ -185,6 +182,7 @@ export function Viewer() {
     ...TOOLS.map(({ id, name: title, about }, k) => ({ id: `tool-${id}`, title: t(title), group: t("Tools"), keys: String(k + 1), also: about, run: () => go(id) })),
   ];
   useCommands(commands);
+  useValueCommands(desk, onDocument);
 
   const exportMenu =
     tool === "table" ? (

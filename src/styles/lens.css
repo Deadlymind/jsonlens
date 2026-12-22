@@ -83,24 +83,24 @@
   max-width: none;
   object-fit: cover;
 }
-.lens-code.fault {
+.lens-code.torn {
   width: calc(var(--d) * 0.82);
   font-size: calc(var(--d) * 0.0385);
   line-height: 2.1;
 }
-.lens-code.fault > div {
+.lens-code.torn > div {
   display: flex;
   gap: 1.5ch;
   overflow: hidden;
 }
-.lens-code.fault i {
+.lens-code.torn i {
   flex: none;
   width: 5ch;
   color: var(--ink-2);
   font-style: normal;
   text-align: end;
 }
-.lens-code.fault span {
+.lens-code.torn span {
   position: relative;
 }
 .fault-line {

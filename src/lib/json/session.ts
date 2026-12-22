@@ -1,3 +1,4 @@
+import { apart, type Part } from "./apart";
 import { compareDocuments, patchSteps, patchText, type Change, type DiffOptions, type DiffRow } from "./diff";
 import { planEdit, type Edit, type Plan } from "./edit";
 import { pictureOf, titleOf } from "./labels";
@@ -34,7 +35,7 @@ import { checkDocument, inferSchema, ruleNode, type Checked, type Fault, type In
 import { nextFound, search } from "./search";
 import { arrange, cellText, cellsOf, readTable, summarise, tablesIn, writeCsv, type Column, type CsvOptions, type Summary as ColumnSummary, type TableModel, type View } from "./table";
 import { TreeRows, type Carry, type TreeRow } from "./tree-rows";
-import { GROUP, blockOf, layoutMap, mixOf, wholePlace, type MapLayout, type MapOptions, type Mix, type Place } from "./treemap";
+import { GROUP, blockOf, layoutMap, mixOf, spanOf, wholePlace, type MapLayout, type MapOptions, type Mix, type Place } from "./treemap";
 import { toTypes } from "./types-write";
 import { excerpt, excerptRun, format, preview, toLines, type Excerpt, type Indent } from "./write";
 import { toYaml } from "./yaml-write";
@@ -195,6 +196,15 @@ export interface Exported {
   empty?: boolean;
 }
 
+/** Two values that are compared, in full. */
+export interface Whole {
+  left: Excerpt | null;
+  right: Excerpt | null;
+  part: Part | null;
+  /** Letters of the longest name with its value: when that does not fit into a row, the row alone is not enough. */
+  longest: number;
+}
+
 export class NotPossible extends Error {}
 
 const utf8Length = (text: string): number => {
@@ -221,6 +231,8 @@ export class Session {
   private found: Int32Array = new Int32Array(0);
   private foundInOrder: Int32Array = new Int32Array(0);
   private table: { model: TableModel; order: Int32Array } | null = null;
+  /** The table that was read last, to read it again after a change. */
+  private asked: { path: PathSegment[]; view: View } | null = null;
   private plans = new Map<number, Plan & { how: Carry }>();
   private nextPlan = 1;
   private compared: { rows: DiffRow[]; lines: Int32Array; changes: Change[]; left: DocIndex; right: DocIndex; byPosition: boolean } | null = null;
@@ -232,6 +244,7 @@ export class Session {
     this.hint = hint;
     this.version = version;
     this.stale = { by: "nothing" };
+    this.asked = null;
     return this.summary();
   }
 
@@ -375,7 +388,7 @@ export class Session {
     const doc = this.read();
     const wanted = place && place.node < doc.length && isContainer(doc, place.node) ? { ...place, to: Math.min(place.to, doc.count[place.node]) } : wholePlace(doc);
     const layout = layoutMap(doc, wanted, width, height, options);
-    return { ...layout, version: this.version, hits: this.hitsIn(layout, this.found), mix: doc.length ? mixOf(doc, wanted.node, wanted.node + doc.size[wanted.node]) : [0, 0, 0, 0] };
+    return { ...layout, version: this.version, hits: this.hitsIn(layout, this.found), mix: doc.length ? mixOf(doc, ...spanOf(doc, wanted)) : [0, 0, 0, 0] };
   }
 
   /**
@@ -395,7 +408,7 @@ export class Session {
       trail: this.detail({ node: place.node })?.trail ?? [],
       hits: this.hitsIn(layout, marks ? Int32Array.from(marks).sort() : this.found),
       chosen: inside ? blockOf(doc, layout.blocks, node) : -1,
-      mix: doc.length ? mixOf(doc, place.node, place.node + doc.size[place.node]) : [0, 0, 0, 0],
+      mix: doc.length ? mixOf(doc, ...spanOf(doc, place)) : [0, 0, 0, 0],
     };
   }
 
@@ -416,17 +429,22 @@ export class Session {
     return wholePlace(doc, Math.max(0, at));
   }
 
-  /** How many of these values lie in each block. Null when there are none at all. */
+  /**
+   * How many of these values lie in each block. Null when there are none at all. A found object or list lights
+   * everything in it, unless something inside of it was found as well: then that says more.
+   */
   private hitsIn(layout: MapLayout, list: Int32Array): number[] | null {
-    if (!list.length) return null;
+    if (!list.length || !this.doc.length) return null;
     const { doc } = this;
-    return layout.blocks.map((block) => {
-      if (block.kind !== GROUP) return between(list, block.node, block.node + doc.size[block.node]);
-      let child = block.node + 1;
-      for (let k = 0; k < block.from; k++) child += doc.size[child];
-      const first = child;
-      for (let k = block.from; k < block.to; k++) child += doc.size[child];
-      return between(list, first, child);
+    const { place, blocks } = layout;
+    const alone = (node: number) => between(list, node, node + 1) > 0 && between(list, node + 1, node + doc.size[node]) === 0;
+    let whole = false;
+    for (let at = place.node; at >= 0 && !whole; at = doc.parent[at]) whole = alone(at);
+    const lit: boolean[] = [];
+    return blocks.map((block, k) => {
+      const { up } = block;
+      lit[k] = up < 0 ? whole : lit[up] || (blocks[up].kind !== GROUP && alone(blocks[up].node));
+      return between(list, ...spanOf(doc, block.kind === GROUP ? block : wholePlace(doc, block.node))) || Number(lit[k]);
     });
   }
 
@@ -557,6 +575,7 @@ export class Session {
     const model = this.table?.model ?? readTable(doc, source);
     const order = arrange(doc, model, view);
     this.table = { model, order };
+    this.asked = { path: pathOf(doc, source), view };
     return { version: this.version, source, path: pathOf(doc, source), named: model.named, columns: model.columns, cut: model.cut, rows: order.length, all: model.rows.length };
   }
 
@@ -597,10 +616,13 @@ export class Session {
     return this.table ? summarise(doc, this.table.model, this.table.order, column) : null;
   }
 
-  tableText({ as, columns, delimiter }: { as: "csv" | "json" | "lines"; columns: number[]; delimiter: CsvOptions["delimiter"] }): string {
+  tableText({ as, hidden, delimiter }: { as: "csv" | "json" | "lines"; hidden: readonly string[]; delimiter: CsvOptions["delimiter"] }): string {
     const doc = this.read();
+    // The document was changed a moment ago, and nobody has looked at the table since.
+    if (!this.table && this.asked) this.openTable({ source: Math.max(0, nodeAtPath(doc, this.asked.path)), view: this.asked.view });
     if (!this.table) return "";
     const { model, order } = this.table;
+    const columns = model.columns.flatMap(({ key }, k) => (hidden.includes(key) ? [] : [k]));
     if (as === "csv") return writeCsv(doc, model, { delimiter, header: true }, order, columns);
     const all = columns.length === model.columns.length;
     const cells = new Int32Array(model.columns.length);
@@ -681,7 +703,7 @@ export class Session {
     removed: number;
     changed: number;
     truncated: boolean;
-    changes: { kind: Change["kind"]; path: PathSegment[]; row: number; line: number }[];
+    changes: (Change & { line: number })[];
   } {
     const a = readDocument(left);
     const b = readDocument(right);
@@ -693,7 +715,7 @@ export class Session {
     const { rows, changes, ...rest } = compareDocuments(a, b, options);
     const { lines, first } = belowEachOther(rows);
     this.compared = { rows, lines, changes, left: a, right: b, byPosition: options.byPosition };
-    return { errors, total: rows.length, lines: lines.length, ...rest, changes: changes.map(({ kind, path, row }) => ({ kind, path, row, line: first[row] ?? 0 })) };
+    return { errors, total: rows.length, lines: lines.length, ...rest, changes: changes.map((change) => ({ ...change, line: first[change.row] ?? 0 })) };
   }
 
   compareRows({ from, to }: { from: number; to: number }): DiffRow[] {
@@ -709,6 +731,25 @@ export class Session {
       if (row.left === null || row.right === null || row.kind === "same") return row;
       return line & 1 ? { ...row, kind: "added", left: null } : { ...row, kind: "removed", right: null };
     });
+  }
+
+  /** Both sides of a row from the first to the last letter, for what is too long for a line or folded away. */
+  compareWhole({ left, right }: { left: number; right: number }): Whole {
+    const side = (doc: DocIndex | undefined, node: number) => (doc && node >= 0 && node < doc.length ? excerpt(doc, node, { lines: 300, width: 64, clip: 20_000, name: true }) : null);
+    const one = side(this.compared?.left, left);
+    const two = side(this.compared?.right, right);
+    const texts = this.compared !== null && left >= 0 && right >= 0 && this.compared.left.kind[left] === TEXT && this.compared.right.kind[right] === TEXT;
+    const lineOf = (shown: Excerpt | null) => shown?.lines[0].tokens.map(({ text }) => text).join("") ?? "";
+    const { tokens } = one?.lines[0] ?? { tokens: [] };
+    const start = tokens.slice(0, -1).reduce((sum, { text }) => sum + text.length, 1);
+    let longest = 0;
+    // The space behind the colon counts as well, the text may have been written without it.
+    const measure = (doc: DocIndex, node: number) => {
+      for (let at = node; at < node + doc.size[node]; at++) if (doc.kind[at] > ARRAY) longest = Math.max(longest, doc.end[at] - entryStart(doc, at) + 1);
+    };
+    if (this.compared && one) measure(this.compared.left, left);
+    if (this.compared && two) measure(this.compared.right, right);
+    return { left: one, right: two, part: texts ? apart(lineOf(one), lineOf(two), start) : null, longest };
   }
 
   patch(): string {

@@ -115,7 +115,7 @@ export function SchemaTool({ checking, check, onChange, onInfer }: { checking: C
             <div className="schema-fits">
               <CircleCheck size={30} aria-hidden="true" />
               <p>The document fits the schema.</p>
-              <p>Change a rule on the left, or a value in the document, and see what breaks.</p>
+              <p>Change a rule in the schema, or a value in the document, and see what breaks.</p>
             </div>
           )
         ) : (

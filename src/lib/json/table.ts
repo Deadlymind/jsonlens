@@ -8,8 +8,8 @@ export interface Column {
   path: string[];
   /** Rows that have this value. */
   filled: number;
-  /** One bit per kind that occurs. */
-  kinds: number;
+  /** How many of them are of each kind, in the order of the kinds in scan.ts. */
+  kinds: number[];
 }
 
 export interface Table {
@@ -93,11 +93,11 @@ export function readTable(doc: DocIndex, source: number, options: TableOptions =
             return;
           }
           branch.column = columns.length;
-          columns.push({ key: path.join("."), path: [...path], filled: 0, kinds: 0 });
+          columns.push({ key: path.join("."), path: [...path], filled: 0, kinds: [0, 0, 0, 0, 0, 0, 0] });
         }
         const column = columns[branch.column];
         column.filled++;
-        column.kinds |= 1 << doc.kind[node];
+        column.kinds[doc.kind[node]]++;
       },
       true,
     );

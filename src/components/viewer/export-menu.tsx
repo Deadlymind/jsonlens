@@ -6,6 +6,7 @@ import { t } from "@/i18n";
 import { SendMenu, copy, fileName, save, toast } from "@/kit";
 import { attempt } from "@/lib/attempt";
 import type { JsonDocument } from "@/lib/document";
+import { stem } from "@/lib/files";
 import type { ExportFormat, Exported } from "@/lib/json/session";
 import type { Delimiter } from "@/lib/json/table";
 import { useDocument, usePreferences } from "@/lib/use-document";
@@ -14,7 +15,7 @@ import type { Compared } from "./use-comparison";
 import type { Check } from "./use-check";
 import type { Converted } from "./use-conversion";
 import type { TableData } from "./use-table";
-import { ENDINGS, TYPES, outputName, stem, type Conversion, type Named } from "./work";
+import { ENDINGS, TYPES, outputName, type Conversion, type Named } from "./work";
 
 // What leaves the workspace. Every tool has one main export, which Ctrl+S saves as well.
 
@@ -132,21 +133,24 @@ export function DocumentExport({ doc }: { doc: JsonDocument }) {
 
 // ---- a table ----
 
-const SEPARATORS: readonly [Delimiter, string][] = [
+export const SEPARATORS: readonly [Delimiter, string][] = [
   [",", "Comma ,"],
   [";", "Semicolon ;"],
   ["\t", "Tab"],
   ["|", "Pipe |"],
 ];
 
-export function saveTable(doc: JsonDocument, table: TableData, delimiter: Delimiter = ","): Promise<boolean> {
-  return attempt(async () => saveText(await doc.engine.ask("tableText", { as: "csv", columns: table.shown, delimiter }), table.name, "csv"));
+export function saveTable(doc: JsonDocument, { info, hidden, name }: TableData, delimiter: Delimiter = ","): Promise<boolean> {
+  return attempt(async () => {
+    if (info) saveText(await doc.engine.ask("tableText", { as: "csv", hidden, delimiter }), name, "csv");
+    else toast.info(doc.text.trim() ? t("There is no list in this document, so there is nothing to show as a table.") : t("Paste or open a document first."), { id: "trouble" });
+  });
 }
 
 export function TableExport({ doc, table }: { doc: JsonDocument; table: TableData }) {
   const [delimiter, setDelimiter] = useState<Delimiter>(",");
-  const { info, shown, name } = table;
-  const text = (as: "csv" | "json" | "lines", separator = delimiter) => doc.engine.ask("tableText", { as, columns: shown, delimiter: separator });
+  const { info, hidden, name } = table;
+  const text = (as: "csv" | "json" | "lines", separator = delimiter) => doc.engine.ask("tableText", { as, hidden, delimiter: separator });
   return (
     <Frame disabled={!info}>
       <p className="menu-title">{countLabel(info?.rows ?? 0, "{count} row as you see it", "{count} rows as you see them")}</p>
@@ -177,17 +181,24 @@ export function TableExport({ doc, table }: { doc: JsonDocument; table: TableDat
 
 // ---- a comparison ----
 
-export const savePatch = ({ engine }: Compared) => attempt(async () => save(blobOf(await engine.ask("patch"), "json"), "changes.patch.json"));
+const takePatch = ({ patch, outcome }: Compared, take: (text: string) => unknown) =>
+  attempt(async () => {
+    const text = await patch();
+    if (text !== null) await take(text);
+    else toast.info(outcome ? t("Mend the marked side first: only valid JSON can be compared.") : t("Paste, open or drop two documents. Their differences appear here."), { id: "trouble" });
+  });
+export const savePatch = (compared: Compared) => takePatch(compared, (text) => save(blobOf(text, "json"), "changes.patch.json"));
+export const copyPatch = (compared: Compared) => takePatch(compared, (text) => copy(text, t("JSON Patch copied")));
 
 export function PatchExport({ compared }: { compared: Compared }) {
-  const { engine, outcome } = compared;
+  const { outcome } = compared;
   const ready = outcome !== null && !outcome.errors[0] && !outcome.errors[1];
   return (
     <Frame disabled={!ready}>
       <MenuItem icon={<Download size={18} aria-hidden="true" />} keys="mod+s" more="The steps from the original to the changed document" onSelect={() => void savePatch(compared)}>
         JSON Patch
       </MenuItem>
-      <MenuItem icon={<Copy size={18} aria-hidden="true" />} onSelect={() => void attempt(async () => copy(await engine.ask("patch"), t("JSON Patch copied")))}>
+      <MenuItem icon={<Copy size={18} aria-hidden="true" />} onSelect={() => void copyPatch(compared)}>
         Copy as JSON Patch
       </MenuItem>
     </Frame>
@@ -196,9 +207,15 @@ export function PatchExport({ compared }: { compared: Compared }) {
 
 // ---- a conversion ----
 
-export function saveConverted(conversion: Conversion, { output }: Converted): void {
-  if (output) saveText(output.text, outputName(conversion), ENDINGS[conversion.to]);
-}
+const takeConverted = ({ finish }: Converted, take: (text: string) => unknown) =>
+  attempt(async () => {
+    const output = await finish();
+    if (output?.text) await take(output.text);
+    else toast.info(output?.empty ? t("The array is empty, so there are no rows to write.") : t("There is nothing in it: the text is empty."), { id: "trouble" });
+  });
+export const saveConverted = (conversion: Conversion, converted: Converted) => takeConverted(converted, (text) => saveText(text, outputName(conversion), ENDINGS[conversion.to]));
+export const copyConverted = (converted: Converted) => takeConverted(converted, (text) => copy(text, t("Result copied")));
+export const openConverted = (conversion: Conversion, converted: Converted, open: (what: Named) => void) => takeConverted(converted, (text) => open({ name: outputName(conversion), text }));
 
 export function ConvertExport({ conversion, converted, onOpen }: { conversion: Conversion; converted: Converted; onOpen: (what: Named) => void }) {
   const { output } = converted;
@@ -206,14 +223,14 @@ export function ConvertExport({ conversion, converted, onOpen }: { conversion: C
   const name = fileName(stem(outputName(conversion)), ENDINGS[to], "converted");
   return (
     <Frame disabled={!output?.text}>
-      <MenuItem icon={<Download size={18} aria-hidden="true" />} keys="mod+s" more={<span data-user-content="">{name}</span>} onSelect={() => saveConverted(conversion, converted)}>
+      <MenuItem icon={<Download size={18} aria-hidden="true" />} keys="mod+s" more={<span data-user-content="">{name}</span>} onSelect={() => void saveConverted(conversion, converted)}>
         Save the result
       </MenuItem>
-      <MenuItem icon={<Copy size={18} aria-hidden="true" />} onSelect={() => void copy(output?.text ?? "", t("Result copied"))}>
+      <MenuItem icon={<Copy size={18} aria-hidden="true" />} onSelect={() => void copyConverted(converted)}>
         Copy the result
       </MenuItem>
       {to === "json" || to === "lines" ? (
-        <MenuItem icon={<ArrowUpRight size={18} aria-hidden="true" />} onSelect={() => output && onOpen({ name, text: output.text })}>
+        <MenuItem icon={<ArrowUpRight size={18} aria-hidden="true" />} onSelect={() => void openConverted(conversion, converted, onOpen)}>
           Open in Inspect
         </MenuItem>
       ) : null}
