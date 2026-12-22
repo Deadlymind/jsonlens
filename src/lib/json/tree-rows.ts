@@ -1,6 +1,6 @@
 import { mapOffset, type Patch } from "./patches";
 import { ARRAY, entryStart, isContainer, nameOf, nodeAtPath, nodeStartingAt, pathOf, type DocIndex } from "./scan";
-import { titleOf } from "./treemap";
+import { titleOf } from "./labels";
 import { preview } from "./write";
 
 /** One visible line of the tree. */

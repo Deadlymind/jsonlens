@@ -1,5 +1,6 @@
-import { TONES } from "@/components/map/layers";
+import type { Mix } from "@/lib/json/treemap";
 import { shareLabel, sizeLabel } from "@/lib/words";
+import { TONES } from "./layers";
 
 const NAMES = { text: "Text", number: "Numbers", bool: "True or false", none: "Null" };
 
@@ -11,7 +12,7 @@ function squareOf(scale: number): { bytes: number; side: number } {
 }
 
 /** What the colours mean, how much there is of each, and how large a block of a few bytes is. */
-export function Legend({ mix, scale }: { mix: readonly [number, number, number, number]; scale: number }) {
+export function Legend({ mix, scale }: { mix: Mix; scale: number }) {
   const square = scale > 0 ? squareOf(scale) : null;
   return (
     <ul className="legend">

@@ -1,10 +1,12 @@
 import { compareDocuments, patchSteps, patchText, type Change, type DiffOptions, type DiffRow } from "./diff";
 import { planEdit, type Edit, type Plan } from "./edit";
+import { pictureOf, titleOf } from "./labels";
 import { mend, type Fix } from "./mend";
 import { linesAround, type Around } from "./paint";
 import { applyPatches, type Patch } from "./patches";
 import { toJsonPath, type PathSegment } from "./paths";
 import { looksLikePath, query, QueryError } from "./query";
+import { suggestPaths, type Suggestion } from "./suggest";
 import {
   ARRAY,
   FALSE,
@@ -13,6 +15,7 @@ import {
   TRUE,
   entryStart,
   isContainer,
+  isInside,
   locate,
   nameEnd,
   nameOf,
@@ -31,7 +34,7 @@ import { checkDocument, inferSchema, ruleNode, type Checked, type Fault, type In
 import { nextFound, search } from "./search";
 import { arrange, cellText, cellsOf, csvText, readTable, summarise, tablesIn, writeCsv, type Column, type CsvOptions, type Summary as ColumnSummary, type TableModel, type View } from "./table";
 import { TreeRows, type Carry, type TreeRow } from "./tree-rows";
-import { GROUP, blockOf, layoutMap, mixOf, pictureOf, titleOf, wholePlace, type MapLayout, type MapOptions, type Place } from "./treemap";
+import { GROUP, blockOf, layoutMap, mixOf, wholePlace, type MapLayout, type MapOptions, type Mix, type Place } from "./treemap";
 import { toTypes } from "./types-write";
 import { excerpt, excerptRun, format, preview, toLines, type Excerpt, type Indent } from "./write";
 import { toYaml } from "./yaml-write";
@@ -132,6 +135,24 @@ export interface Peek extends Excerpt {
   picture: string | null;
 }
 
+/** A branch that fills the map: the way to it, and a run of its items when not all of them are shown. */
+export interface Zoom {
+  path: PathSegment[];
+  run: [number, number] | null;
+}
+
+export interface Chart extends MapLayout {
+  version: number;
+  /** What is really shown. Null is the whole document. */
+  zoom: Zoom | null;
+  trail: Crumb[];
+  /** How many of the found or marked values are in each block. */
+  hits: number[] | null;
+  /** The block that holds the selected value, -1 when that is the whole map. */
+  chosen: number;
+  mix: Mix;
+}
+
 export interface TableInfo {
   version: number;
   source: number;
@@ -202,7 +223,7 @@ export class Session {
   private table: { model: TableModel; order: Int32Array } | null = null;
   private plans = new Map<number, Plan & { how: Carry }>();
   private nextPlan = 1;
-  private compared: { rows: DiffRow[]; changes: Change[]; left: DocIndex; right: DocIndex; byPosition: boolean } | null = null;
+  private compared: { rows: DiffRow[]; lines: Int32Array; changes: Change[]; left: DocIndex; right: DocIndex; byPosition: boolean } | null = null;
 
   // ---- the text ----
 
@@ -318,27 +339,13 @@ export class Session {
   /** What the lens shows: the beginning of a value, or of a run of items when `to` is given. */
   peek({ node, from = 0, to = 0, lines, width, clip }: { node: number; from?: number; to?: number; lines?: number; width?: number; clip?: number }): Peek {
     const doc = this.read();
-    const shown = to ? excerptRun(doc, node, from, to, { lines, width, clip }) : excerpt(doc, node, { lines, width, clip, name: true });
+    const shown = to ? excerptRun(doc, node, from, to, { lines, width, clip }) : excerpt(doc, node, { lines, width, clip });
     return { ...shown, node, from, to, path: pathOf(doc, node), kind: doc.kind[node], bytes: doc.bytes[node], count: doc.count[node], share: doc.bytes[node] / Math.max(1, doc.bytes[0]), picture: to ? null : pictureOf(doc, node) };
   }
 
   /** The lines around a place, also where the text is broken. */
   around({ offset, before, after, clip }: { offset: number; before?: number; after?: number; clip?: number }): Around {
     return linesAround(this.text, offset, before, after, clip);
-  }
-
-  /** The value above, below, inside or around, for the arrow keys. */
-  neighbour({ node, way }: { node: number; way: "previous" | "next" | "in" | "out" }): number {
-    const doc = this.read();
-    if (way === "in") return isContainer(doc, node) && doc.count[node] ? node + 1 : node;
-    const up = doc.parent[node];
-    if (up < 0) return node;
-    if (way === "out") return up;
-    const after = node + doc.size[node];
-    if (way === "next") return after < up + doc.size[up] ? after : node;
-    let previous = -1;
-    for (let child = up + 1; child < node; child += doc.size[child]) previous = child;
-    return previous < 0 ? node : previous;
   }
 
   // ---- the tree ----
@@ -362,63 +369,65 @@ export class Session {
     return { total: this.tree.length, row };
   }
 
-  nodeInRow({ row }: { row: number }): number {
-    this.read();
-    return this.tree.rows[Math.max(0, Math.min(row, this.tree.length - 1))] ?? -1;
-  }
-
   // ---- the map ----
 
-  map({ place, width, height, options }: { place: Place | null; width: number; height: number; options?: MapOptions }): MapLayout & { version: number; trail: Crumb[]; hits: number[] | null; mix: [number, number, number, number] } {
+  map({ place, width, height, options }: { place: Place | null; width: number; height: number; options?: MapOptions }): MapLayout & { version: number; hits: number[] | null; mix: Mix } {
     const doc = this.read();
     const wanted = place && place.node < doc.length && isContainer(doc, place.node) ? { ...place, to: Math.min(place.to, doc.count[place.node]) } : wholePlace(doc);
     const layout = layoutMap(doc, wanted, width, height, options);
-    const hits = this.found.length
-      ? layout.blocks.map((block) => {
-          const first = block.kind === GROUP ? -1 : block.node;
-          return first < 0 ? this.foundInGroup(doc, block.node, block.from, block.to) : this.foundBetween(first, first + doc.size[first]);
-        })
-      : null;
-    return { ...layout, version: this.version, trail: doc.length ? (this.detail({ node: wanted.node })?.trail ?? []) : [], hits, mix: doc.length ? mixOf(doc, wanted.node, wanted.node + doc.size[wanted.node]) : [0, 0, 0, 0] };
+    return { ...layout, version: this.version, hits: this.hitsIn(layout, this.found), mix: doc.length ? mixOf(doc, wanted.node, wanted.node + doc.size[wanted.node]) : [0, 0, 0, 0] };
   }
 
-  private foundBetween(from: number, to: number): number {
-    const list = this.found;
-    if (!list.length) return 0;
-    const lower = (value: number) => {
-      let low = 0;
-      let high = list.length;
-      while (low < high) {
-        const middle = (low + high) >> 1;
-        if (list[middle] < value) low = middle + 1;
-        else high = middle;
-      }
-      return low;
-    };
-    return lower(to) - lower(from);
-  }
-
-  private foundInGroup(doc: DocIndex, list: number, from: number, to: number): number {
-    let child = list + 1;
-    for (let k = 0; k < from; k++) child += doc.size[child];
-    const first = child;
-    for (let k = from; k < to; k++) child += doc.size[child];
-    return this.foundBetween(first, child);
-  }
-
-  /** The place to show so that a value can be seen: the current one if it holds the value, else the closest container. */
-  placeFor({ node, place }: { node: number; place: Place | null }): Place {
+  /**
+   * The map of the workspace. It stays zoomed to a branch for as long as that holds the selected value,
+   * and zooms out just far enough when it does not. `marks` are values to point out instead of the found ones.
+   */
+  chart({ zoom, node, marks, width, height, options }: { zoom: Zoom | null; node: number; marks?: number[]; width: number; height: number; options?: MapOptions }): Chart {
     const doc = this.read();
-    if (place && isContainer(doc, place.node)) {
-      for (let at = node, below = -1; at >= 0; below = at, at = doc.parent[at]) {
-        if (at === place.node) return below < 0 || (doc.order[below] >= place.from && doc.order[below] < place.to) ? place : wholePlace(doc, place.node);
-      }
-    }
-    return wholePlace(doc);
+    const place = this.zoomed(zoom, node);
+    const layout = layoutMap(doc, place, width, height, options);
+    const all = !doc.length || (place.from === 0 && place.to === doc.count[place.node]);
+    const inside = doc.length > 0 && node > place.node && node < place.node + doc.size[place.node];
+    return {
+      ...layout,
+      version: this.version,
+      zoom: place.node === 0 && all ? null : { path: pathOf(doc, place.node), run: all ? null : [place.from, place.to] },
+      trail: this.detail({ node: place.node })?.trail ?? [],
+      hits: this.hitsIn(layout, marks ? Int32Array.from(marks).sort() : this.found),
+      chosen: inside ? blockOf(doc, layout.blocks, node) : -1,
+      mix: doc.length ? mixOf(doc, place.node, place.node + doc.size[place.node]) : [0, 0, 0, 0],
+    };
   }
 
-  blockFor({ node, layout }: { node: number; layout: MapLayout }): number {
-    return blockOf(this.read(), layout.blocks, node);
+  private zoomed(zoom: Zoom | null, node: number): Place {
+    const doc = this.doc;
+    if (!zoom || !doc.length) return wholePlace(doc);
+    let at = nodeAtPath(doc, zoom.path);
+    if (at < 0 || !isContainer(doc, at) || !doc.count[at]) return wholePlace(doc);
+    if (zoom.run && isInside(doc, node, at)) {
+      const from = Math.min(zoom.run[0], doc.count[at] - 1);
+      const to = Math.min(zoom.run[1], doc.count[at]);
+      let child = node;
+      while (child !== at && doc.parent[child] !== at) child = doc.parent[child];
+      if (child === at || (doc.order[child] >= from && doc.order[child] < to)) return { node: at, from, to };
+    }
+    if (node === at) return wholePlace(doc, at);
+    while (at > 0 && !(node > at && isInside(doc, node, at))) at = doc.parent[at];
+    return wholePlace(doc, Math.max(0, at));
+  }
+
+  /** How many of these values lie in each block. Null when there are none at all. */
+  private hitsIn(layout: MapLayout, list: Int32Array): number[] | null {
+    if (!list.length) return null;
+    const { doc } = this;
+    return layout.blocks.map((block) => {
+      if (block.kind !== GROUP) return between(list, block.node, block.node + doc.size[block.node]);
+      let child = block.node + 1;
+      for (let k = 0; k < block.from; k++) child += doc.size[child];
+      const first = child;
+      for (let k = block.from; k < block.to; k++) child += doc.size[child];
+      return between(list, first, child);
+    });
   }
 
   // ---- finding ----
@@ -453,7 +462,7 @@ export class Session {
   }
 
   private isFound(node: number): boolean {
-    return this.foundBetween(node, node + 1) > 0;
+    return between(this.found, node, node + 1) > 0;
   }
 
   foundItems({ from, to }: { from: number; to: number }): FoundItem[] {
@@ -484,6 +493,11 @@ export class Session {
       if (doc.end[node] > from) out.push([start, doc.end[node]]);
     }
     return out;
+  }
+
+  /** Questions this document has an answer to, for people who do not know JSONPath by heart. */
+  suggest(): Suggestion[] {
+    return suggestPaths(this.read());
   }
 
   /** All results as text: the values as a JSON list, or their paths. */
@@ -661,26 +675,40 @@ export class Session {
   compare({ left, right, options }: { left: string; right: string; options: DiffOptions }): {
     errors: [JsonError | null, JsonError | null];
     total: number;
+    /** Lines when old and new stand below each other. */
+    lines: number;
     added: number;
     removed: number;
     changed: number;
     truncated: boolean;
-    changes: { kind: Change["kind"]; path: PathSegment[]; row: number }[];
+    changes: { kind: Change["kind"]; path: PathSegment[]; row: number; line: number }[];
   } {
     const a = readDocument(left);
     const b = readDocument(right);
     const errors: [JsonError | null, JsonError | null] = [a.faults[0] ?? null, b.faults[0] ?? null];
     if (errors[0] || errors[1]) {
       this.compared = null;
-      return { errors, total: 0, added: 0, removed: 0, changed: 0, truncated: false, changes: [] };
+      return { errors, total: 0, lines: 0, added: 0, removed: 0, changed: 0, truncated: false, changes: [] };
     }
     const { rows, changes, ...rest } = compareDocuments(a, b, options);
-    this.compared = { rows, changes, left: a, right: b, byPosition: options.byPosition };
-    return { errors, total: rows.length, ...rest, changes: changes.map(({ kind, path, row }) => ({ kind, path, row })) };
+    const { lines, first } = belowEachOther(rows);
+    this.compared = { rows, lines, changes, left: a, right: b, byPosition: options.byPosition };
+    return { errors, total: rows.length, lines: lines.length, ...rest, changes: changes.map(({ kind, path, row }) => ({ kind, path, row, line: first[row] ?? 0 })) };
   }
 
   compareRows({ from, to }: { from: number; to: number }): DiffRow[] {
     return this.compared?.rows.slice(from, to) ?? [];
+  }
+
+  /** The same with old and new below each other, for narrow screens. */
+  compareLines({ from, to }: { from: number; to: number }): DiffRow[] {
+    if (!this.compared) return [];
+    const { rows, lines } = this.compared;
+    return Array.from(lines.slice(from, to), (line) => {
+      const row = rows[line >> 1];
+      if (row.left === null || row.right === null || row.kind === "same") return row;
+      return line & 1 ? { ...row, kind: "added", left: null } : { ...row, kind: "removed", right: null };
+    });
   }
 
   patch(): string {
@@ -705,14 +733,34 @@ export class Session {
     }
     throw new NotPossible('This is not an escaped JSON string. Unescape expects text such as "{\\"a\\":1}".');
   }
+}
 
-  /** The cell texts of one column, one per line. */
-  columnText({ column }: { column: number }): string {
-    const doc = this.read();
-    if (!this.table) return "";
-    const { model, order } = this.table;
-    return Array.from(order, (k) => csvText(doc, cellsOf(doc, model, model.rows[k])[column])).join("\n");
-  }
+/** One line for every row, two where a value changed: twice the number of the row, plus one for the new side. */
+function belowEachOther(rows: readonly DiffRow[]): { lines: Int32Array; first: Int32Array } {
+  const lines = new Int32Array(rows.length * 2);
+  const first = new Int32Array(rows.length);
+  let count = 0;
+  rows.forEach((row, k) => {
+    first[k] = count;
+    lines[count++] = k * 2;
+    if (row.kind === "changed" && row.left !== null && row.right !== null) lines[count++] = k * 2 + 1;
+  });
+  return { lines: lines.slice(0, count), first };
+}
+
+/** How many of these numbers, which are in order, are at least `from` and below `to`. */
+function between(list: Int32Array, from: number, to: number): number {
+  const lower = (value: number) => {
+    let low = 0;
+    let high = list.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (list[middle] < value) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  return lower(to) - lower(from);
 }
 
 /** The list that stands for the whole document: itself, or the only list of objects inside a wrapper. */

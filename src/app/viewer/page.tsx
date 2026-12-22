@@ -1,21 +1,21 @@
 import type { Metadata } from "next";
-import { Footer } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
+import { Viewer } from "@/components/viewer/viewer";
+import "@/styles/map.css";
+import "@/styles/lens.css";
+import "@/styles/viewer.css";
 
 export const metadata: Metadata = {
   title: "Viewer",
-  description: "Open a JSON document and work on it as text, tree, table and map.",
+  description: "Open a JSON document and work on it as text, tree, table and map. Search, mend, compare, convert and check it, all in the browser.",
   alternates: { canonical: "/viewer/" },
 };
 
 export default function ViewerPage() {
   return (
-    <>
+    <div className="workspace">
       <Header />
-      <main id="content">
-        <h1>Viewer</h1>
-      </main>
-      <Footer />
-    </>
+      <Viewer />
+    </div>
   );
 }

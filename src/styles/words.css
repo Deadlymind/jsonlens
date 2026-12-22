@@ -66,11 +66,6 @@
   width: var(--d);
   height: var(--d);
 }
-.lost-lens .lens-code {
-  width: auto;
-  font-size: calc(var(--d) * 0.13);
-  line-height: 1.2;
-}
 
 @media (max-width: 759px) {
   .word-rows section,

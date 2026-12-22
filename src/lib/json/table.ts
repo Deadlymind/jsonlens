@@ -126,7 +126,8 @@ export function cellText(doc: DocIndex, node: number, room = 200): string {
 }
 
 export interface View {
-  sort: { column: number; down: boolean } | null;
+  /** By which column, named by its key: columns move when the document changes. */
+  sort: { key: string; down: boolean } | null;
   /** What was typed under each column, by column key. */
   filters: Record<string, string>;
 }
@@ -176,7 +177,8 @@ export function arrange(doc: DocIndex, table: TableModel, view: View): Int32Arra
     const test = readFilter(doc, view.filters[column.key] ?? "");
     if (test) tests.push([k, test]);
   });
-  const { sort } = view;
+  const by = view.sort ? table.columns.findIndex(({ key }) => key === view.sort?.key) : -1;
+  const sort = by < 0 ? null : view.sort;
   const kept: number[] = [];
   const keys: { rank: number; number: number; raw: string }[] = [];
   const cells = new Int32Array(table.columns.length);
@@ -185,7 +187,7 @@ export function arrange(doc: DocIndex, table: TableModel, view: View): Int32Arra
     if (!tests.every(([column, test]) => test(cells[column]))) continue;
     kept.push(row);
     if (!sort) continue;
-    const node = cells[sort.column] ?? -1;
+    const node = cells[by];
     const kind = node < 0 ? -1 : doc.kind[node];
     const raw = kind === TEXT ? textOf(doc, node) : kind === NUMBER ? doc.text.slice(doc.start[node], doc.end[node]) : "";
     keys[row] = { rank: node < 0 ? 6 : (RANK[kind] ?? 4), number: kind === NUMBER ? Number(raw) : kind >= 0 && kind <= ARRAY ? doc.count[node] : 0, raw };

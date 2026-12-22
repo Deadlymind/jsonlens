@@ -1,29 +1,31 @@
 "use client";
-import { ClipboardPaste, FolderOpen, X } from "lucide-react";
+import { ClipboardPaste, FolderOpen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { Fracture } from "@/components/map/fracture";
+import { Legend } from "@/components/map/legend";
+import { LensFace } from "@/components/map/lens";
 import { MapSheet, placed } from "@/components/map/map-sheet";
+import { useSize } from "@/components/map/use-glide";
+import { Mended } from "@/components/viewer/faults";
 import { PasteDialog } from "@/components/ui/paste-dialog";
 import { t } from "@/i18n";
 import { isWriting, toast, useCommands, useIntake } from "@/kit";
 import { JsonDocument } from "@/lib/document";
 import { readCsv, readYaml } from "@/lib/engine";
-import { ACCEPT, FileError, hintOf, notationOf, readText } from "@/lib/files";
+import { attempt, messageOf } from "@/lib/attempt";
+import { ACCEPT, hintOf, notationOf, readText } from "@/lib/files";
 import { handOver } from "@/lib/handover";
 import type { Fix } from "@/lib/json/mend";
 import { toPointer, type PathSegment } from "@/lib/json/paths";
-import { EngineError } from "@/lib/protocol";
 import { brokenFerry, ferry, LARGE, WRECK } from "@/lib/samples";
-import { countLabel, listLabel, placeLabel, say, sayTrouble, shareLabel, sizeLabel, timeLabel } from "@/lib/words";
+import { countLabel, factsLabel, placeLabel, say, shareLabel, sizeLabel, timeLabel } from "@/lib/words";
 import { useLocale } from "@/use-locale";
-import { Fracture } from "./fracture";
-import { Legend } from "./legend";
-import { LensFace } from "./lens";
 import { firstScenes, fitWords, paintScene, type Scene } from "./scene";
-import { first, REST, sheetNames } from "./sheets";
+import { cornerOn, first, REST, sheetNames } from "./sheets";
 import { useLens } from "./use-lens";
-import { useSheet, useSize } from "./use-sheet";
+import { useSheet } from "./use-sheet";
 
 type Subject = "ferry" | "broken" | "large" | "own";
 
@@ -50,31 +52,6 @@ function Documents({ subject, onChoose }: { subject: Subject; onChoose: (subject
           {label}
         </button>
       ))}
-    </div>
-  );
-}
-
-/** What was mended and where, with the way back. */
-function Mended({ fixes, onUndo, onClose }: { fixes: Fix[]; onUndo: () => void; onClose: () => void }) {
-  const places = fixes.reduce((sum, fix) => sum + fix.places.length, 0);
-  return (
-    <div className="hero-note" role="status">
-      <div className="hero-note-head">
-        <h2>{countLabel(places, "Mended in {count} place", "Mended in {count} places")}</h2>
-        <button type="button" className="icon-btn" aria-label="Close" title="Close" onClick={onClose}>
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
-      <ul>
-        {fixes.map((fix) => (
-          <li key={fix.what}>
-            <span>{say(fix.what)}</span> <small>{listLabel(fix.places.slice(0, 4).map((place) => placeLabel(place.line)))}</small>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="btn small" onClick={onUndo}>
-        Undo
-      </button>
     </div>
   );
 }
@@ -106,7 +83,7 @@ export function Hero() {
       .then((next) => {
         if (wanted && next) setPainted(next);
       })
-      .catch((error: unknown) => toast.error(error instanceof EngineError ? sayTrouble(error.trouble) : "Something went wrong."));
+      .catch((error: unknown) => toast.error(messageOf(error)));
     return () => {
       wanted = false;
     };
@@ -140,6 +117,8 @@ export function Hero() {
   };
 
   const choose = async (next: "ferry" | "broken" | "large") => {
+    // On a phone the choice is below the map, which may have left the screen.
+    area.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     if (next === "ferry") {
       setPainted(null);
       show(ferry(), FERRY.name, next);
@@ -151,7 +130,7 @@ export function Hero() {
         await doc.loadLarge(25, "event-log.json", "event-log.json");
         setSubject("large");
       } catch (error) {
-        toast.error(error instanceof EngineError ? sayTrouble(error.trouble) : "Something went wrong.");
+        toast.error(messageOf(error));
       } finally {
         setBusy(null);
       }
@@ -167,7 +146,7 @@ export function Hero() {
       const json = notation === "yaml" ? await readYaml(text) : notation === "csv" ? await readCsv(text, { delimiter: "auto", header: true, nested: true, detect: true }) : text;
       show(json, name, "own");
     } catch (error) {
-      toast.error(error instanceof FileError ? error.message : error instanceof EngineError ? sayTrouble(error.trouble) : "Something went wrong.");
+      toast.error(messageOf(error));
     } finally {
       setBusy(null);
     }
@@ -199,13 +178,7 @@ export function Hero() {
     };
   }, []);
 
-  const mend = async () => {
-    try {
-      setFixes(await doc.mend(t("Mend")));
-    } catch (error) {
-      toast.error(error instanceof EngineError ? sayTrouble(error.trouble) : "Something went wrong.");
-    }
-  };
+  const mend = () => attempt(async () => setFixes(await doc.mend(t("Mend"))));
   const undo = () => {
     doc.undo();
     setFixes(null);
@@ -247,7 +220,7 @@ export function Hero() {
       <div ref={area} className={`hero-map${held ? " held" : ""}`} {...onMap}>
         <div className="flip">
           {size ? (
-            <MapSheet layout={layout}>{crack ? <Fracture crack={crack} width={layout.width} height={layout.height} rest={scene.unread} /> : null}</MapSheet>
+            <MapSheet layout={layout}>{crack ? <Fracture crack={crack} width={layout.width} height={layout.height} corner={cornerOn(scene.sheet, layout.width, layout.height)} rest={scene.unread} /> : null}</MapSheet>
           ) : (
             sheetNames.map((name) => <MapSheet key={name} className={`on-${name}`} layout={firstScenes[name].layout} />)
           )}
@@ -279,13 +252,13 @@ export function Hero() {
           </button>
         </div>
       ) : fixes ? (
-        <Mended fixes={fixes} onUndo={undo} onClose={() => setFixes(null)} />
+        <Mended className="hero-note" fixes={fixes} onUndo={undo} onClose={() => setFixes(null)} />
       ) : null}
 
       <div className="hero-bar">
         <Documents subject={subject} onChoose={(next) => void choose(next)} />
         <p className="hero-facts" data-user-content="">
-          {listLabel([sizeLabel(scene.bytes), countLabel(scene.values, "{count} value", "{count} values"), ...(subject === "large" && scene.time ? [t("read in {time}", { time: timeLabel(scene.time) })] : [])])}
+          {factsLabel([sizeLabel(scene.bytes), countLabel(scene.values, "{count} value", "{count} values"), ...(subject === "large" && scene.time ? [t("read in {time}", { time: timeLabel(scene.time) })] : [])])}
         </p>
         <Legend mix={scene.mix} scale={layout.scale * stretch} />
       </div>

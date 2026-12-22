@@ -37,6 +37,13 @@ describe("editing keeps the rest of the text as it is", () => {
     expect(() => change(formatted, (doc) => ({ do: "rename", node: at(doc, "crew", 0), name: "x" }))).toThrow("inside an object");
   });
 
+  it("changes a name and its value in one step", () => {
+    expect(change(formatted, (doc) => ({ do: "change", node: at(doc, "seats"), name: "chairs", value: "[]" }))).toBe(formatted.replace('"seats": 48', '"chairs": []'));
+    expect(change(formatted, (doc) => ({ do: "change", node: at(doc, "seats"), name: "seats", value: "49" }))).toBe(formatted.replace("48", "49"));
+    expect(change(formatted, (doc) => ({ do: "change", node: at(doc, "crew", 0), name: null, value: "null" }))).toBe(formatted.replace('"Ola"', "null"));
+    expect(() => change(formatted, (doc) => ({ do: "change", node: at(doc, "seats"), name: "boat", value: "1" }))).toThrow("already has a value");
+  });
+
   it("removes the first, a middle, the last and the only one", () => {
     const list = "[ 1, 2,\n  3 ]";
     expect(change(list, () => ({ do: "remove", nodes: [1] }))).toBe("[ 2,\n  3 ]");

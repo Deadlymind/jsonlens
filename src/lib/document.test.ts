@@ -33,7 +33,8 @@ describe("the open document", () => {
     expect(state(doc).selection).toMatchObject({ path: ["c", "d"], words: "x", row: 6 });
     await doc.select({ offset: text.indexOf('"b"') }, "text");
     expect(state(doc).selection?.path).toEqual(["b"]);
-    expect(state(doc).chosen).toEqual({ by: "text", count: 2 });
+    // Opening it was the first choice.
+    expect(state(doc).chosen).toEqual({ by: "text", count: 3 });
   });
 
   it("changes a value, takes it back and does it again, for the text and for the editor", async () => {
@@ -159,5 +160,45 @@ describe("the open document", () => {
     doc.apply([{ from: text.indexOf("1"), to: text.indexOf("1") + 1, insert: "1000" }], { origin: "text", label: "Type" });
     await doc.select({ node: 5, start, version }, "tree");
     expect(state(doc).selection?.path).toEqual(["c"]);
+  });
+
+  it("waits for a pause before it calls half a word a fault", async () => {
+    const doc = new JsonDocument().begin('{"a":1}', { name: "a.json" }, ["a"]);
+    const type = (from: number, to: number, insert: string) => doc.apply([{ from, to, insert }], { origin: "text", label: "Typing", key: "typing", select: from + insert.length });
+    type(5, 6, "");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(doc.snapshot()).toMatchObject({ reading: true, summary: { faultCount: 0 } });
+    type(5, 5, "2");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(doc.snapshot()).toMatchObject({ reading: false, summary: { faultCount: 0 }, selection: { raw: "2" } });
+    // Whoever needs to know now does not have to wait.
+    type(5, 6, "");
+    await doc.settled();
+    expect(doc.snapshot()).toMatchObject({ reading: false, summary: { faultCount: 1 } });
+  });
+
+  it("tells who moved the selection, also after a step back", async () => {
+    const doc = new JsonDocument().begin('{"a":1,"b":[1,2]}', { name: "a.json" }, ["a"]);
+    const { count } = doc.snapshot().chosen;
+    await doc.edit((node) => ({ do: "set", node, value: "7" }), { origin: "tree", label: "Change a value" });
+    expect(doc.snapshot().chosen).toEqual({ by: "tree", count: count + 1 });
+    doc.undo();
+    await doc.settled();
+    expect(doc.snapshot().chosen).toEqual({ by: "history", count: count + 2 });
+    await doc.reformat("2", false, "Format");
+    expect(doc.snapshot()).toMatchObject({ chosen: { by: "tool", count: count + 3 }, selection: { path: ["a"] } });
+  });
+
+  it("starts at the first match, wherever the selection is", async () => {
+    const doc = new JsonDocument().begin('["x",{"y":"x"},"x"]', { name: "a.json" }, [2]);
+    await doc.find("x");
+    expect((await doc.step(1, true))?.path).toEqual([0]);
+    expect((await doc.step(-1))?.path).toEqual([2]);
+  });
+
+  it("takes another name without a step back", () => {
+    const doc = new JsonDocument().begin("[1]", { name: "a.json" }, []);
+    doc.rename("b.json");
+    expect(doc.snapshot()).toMatchObject({ name: "b.json", undo: null, touched: true });
   });
 });

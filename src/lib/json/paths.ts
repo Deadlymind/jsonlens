@@ -24,6 +24,16 @@ export function toJsonPath(path: readonly PathSegment[]): string {
   return out;
 }
 
+/** Back from a JSON Pointer. A number may be the place in a list or a name: that shows in the document. */
+export function fromPointer(pointer: string): PathSegment[] | null {
+  if (pointer === "") return [];
+  if (pointer[0] !== "/") return null;
+  return pointer
+    .slice(1)
+    .split("/")
+    .map((segment) => segment.replaceAll("~1", "/").replaceAll("~0", "~"));
+}
+
 /** `/user/tags/0`, a JSON Pointer (RFC 6901), as JSON Patch and JSON Schema use it. */
 export function toPointer(path: readonly PathSegment[]): string {
   return path.map((segment) => `/${String(segment).replaceAll("~", "~0").replaceAll("/", "~1")}`).join("");

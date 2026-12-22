@@ -1,7 +1,11 @@
-import { ARRAY, NULL, NUMBER, OBJECT, TEXT, entryStart, nameOf, textOf, type DocIndex } from "./scan";
+import { nameBlocks } from "./labels";
+import { ARRAY, NULL, NUMBER, OBJECT, TEXT, entryStart, type DocIndex } from "./scan";
 
 /** A run of neighbours that are too small to draw one by one. */
 export const GROUP = 7;
+
+/** Shares of text, numbers, true or false, and null. They add up to one. */
+export type Mix = [text: number, number: number, bool: number, none: number];
 
 /** A branch of the document, or the children `from` up to (not including) `to` of a long one. */
 export interface Place {
@@ -37,11 +41,12 @@ export interface Block extends Rect {
   /** Others are drawn inside this block. */
   open: boolean;
   name: string;
+  /** The value in lines, or "" when there is no room for all of it. */
   text: string;
   /** The address of a picture that is written into the document, when there is room to show it. */
   picture: string | null;
-  /** What a container that is not opened consists of: shares of text, numbers, true/false and null. */
-  mix: [number, number, number, number] | null;
+  /** What a container that is not opened consists of. */
+  mix: Mix | null;
 }
 
 export interface MapLayout {
@@ -80,28 +85,6 @@ interface Item {
 }
 
 const keyOf = (item: { node: number; from: number; to: number }, group: boolean) => (group ? `${item.node}:${item.from}:${item.to}` : item.node);
-
-/** The member that people would call the object by. */
-const TITLES = ["name", "title", "label", "id", "key", "code", "slug", "sku", "event", "type"];
-
-export function titleOf(doc: DocIndex, node: number): string | null {
-  if (doc.kind[node] !== OBJECT) return null;
-  let best = TITLES.length;
-  let found = -1;
-  const stop = node + doc.size[node];
-  let looked = 0;
-  for (let child = node + 1; child < stop && looked < 24; child += doc.size[child], looked++) {
-    const kind = doc.kind[child];
-    if ((kind !== TEXT && kind !== NUMBER) || doc.end[child] - doc.start[child] > 80) continue;
-    const rank = TITLES.indexOf((nameOf(doc, child) as string).toLowerCase());
-    if (rank >= 0 && rank < best) {
-      best = rank;
-      found = child;
-    }
-  }
-  if (found < 0) return null;
-  return doc.kind[found] === TEXT ? textOf(doc, found) : doc.text.slice(doc.start[found], doc.end[found]);
-}
 
 /** The children of a place, or runs of ten, a hundred, a thousand of them when there is too little room for each. */
 function itemsOf(doc: DocIndex, place: Place, area: number, smallest: number): Item[] {
@@ -201,8 +184,6 @@ function shareOut(weights: number[], first: number, second: number): boolean[] {
   tried.forEach((k, bit) => (inSecond[k] = (best & (1 << bit)) !== 0));
   return inSecond;
 }
-
-const LETTERS = 6.2;
 
 /**
  * Draw a place to scale: the area of a block is its share of the bytes.
@@ -333,57 +314,8 @@ export function layoutMap(doc: DocIndex, place: Place, width: number, height: nu
   return { width, height, place, bytes, scale, blocks };
 }
 
-/** Write words into the blocks, but only where they can be read. `sx` and `sy` tell how far the sheet is stretched. */
-export function nameBlocks(doc: DocIndex, blocks: Block[], sx = 1, sy = 1): void {
-  for (const block of blocks) {
-    block.name = block.text = "";
-    block.picture = null;
-    const w = block.w * sx;
-    const h = block.h * sy;
-    if (w < 12 || h < 11) continue;
-    const letters = Math.floor((w - 4) / LETTERS);
-    const small = w < 26;
-    if (block.kind === GROUP) {
-      if (!small) block.name = `${block.from}–${block.to - 1}`;
-      continue;
-    }
-    const name = nameOf(doc, block.node);
-    const title = name === null ? titleOf(doc, block.node) : null;
-    // A narrow block has room for its value or for nothing.
-    if (!small) block.name = (name ?? title ?? (block.kind > ARRAY || doc.parent[block.node] < 0 ? "" : String(doc.order[block.node]))).slice(0, 80);
-    if (block.kind <= ARRAY) continue;
-    if (block.kind === TEXT && w >= 48 && h >= 48) block.picture = pictureOf(doc, block.node);
-    const lines = Math.max(1, Math.floor((h - (block.name ? 17 : 4)) / 14));
-    if (block.name && h < 30) continue;
-    const length = doc.end[block.node] - doc.start[block.node];
-    if (small && length > letters) continue;
-    block.text = clipped(doc, block.node, Math.min(2400, letters * lines));
-  }
-}
-
-/** Longer pictures would cost more to copy around than they are worth in a map. */
-const MOST_PICTURE = 600_000;
-
-/** The address of the picture that a text holds (data:image/png;base64,…), or null. */
-export function pictureOf(doc: DocIndex, node: number): string | null {
-  if (doc.kind[node] !== TEXT || doc.end[node] - doc.start[node] > MOST_PICTURE) return null;
-  const from = doc.start[node] + 1;
-  if (!doc.text.startsWith("data:image/", from) || !/^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml)[;,]./.test(doc.text.slice(from, from + 60))) return null;
-  return textOf(doc, node);
-}
-
-function clipped(doc: DocIndex, node: number, room: number): string {
-  const from = doc.start[node];
-  const to = doc.end[node];
-  if (doc.kind[node] !== TEXT) return doc.text.slice(from, Math.min(to, from + room));
-  if (to - from - 2 <= room) return textOf(doc, node);
-  const part = doc.text.slice(from + 1, from + 1 + room);
-  // Escapes in a part that is cut anywhere: show line breaks as spaces and leave the rest as written.
-  return `${part.replace(/\\[nrt]/g, " ").replace(/\\+$/, "")}…`;
-}
-
 /** What the values from `first` up to `last` consist of, as shares of their bytes. */
-export function mixOf(doc: DocIndex, first: number, last: number): [number, number, number, number] {
+export function mixOf(doc: DocIndex, first: number, last: number): Mix {
   let text = 0;
   let number = 0;
   let bool = 0;

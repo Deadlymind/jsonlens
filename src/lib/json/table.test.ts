@@ -18,7 +18,7 @@ const fleet = scan(
 const boats = nodeAtPath(fleet, ["boats"]);
 const table = readTable(fleet, boats);
 const names = (order: Int32Array) => Array.from(order, (row) => cellText(fleet, cellsOf(fleet, table, table.rows[row])[0]));
-const view = (filters: Record<string, string>, sort: { column: number; down: boolean } | null = null) => names(arrange(fleet, table, { sort, filters }));
+const view = (filters: Record<string, string>, sort: { key: string; down: boolean } | null = null) => names(arrange(fleet, table, { sort, filters }));
 
 describe("a list as a table", () => {
   it("has one column per name, objects taken apart", () => {
@@ -40,10 +40,11 @@ describe("a list as a table", () => {
   });
 
   it("sorts numbers as numbers, words as people do, and leaves empty cells at the end", () => {
-    expect(view({}, { column: 1, down: false })).toEqual(["auk", "Gull", "", "Tern"]);
-    expect(view({}, { column: 1, down: true })).toEqual(["Tern", "Gull", "", "auk"]);
-    expect(view({}, { column: 0, down: false })).toEqual(["", "auk", "Gull", "Tern"]);
-    expect(view({}, { column: 2, down: true })).toEqual(["Gull", "auk", "Tern", ""]);
+    expect(view({}, { key: "seats", down: false })).toEqual(["auk", "Gull", "", "Tern"]);
+    expect(view({}, { key: "seats", down: true })).toEqual(["Tern", "Gull", "", "auk"]);
+    expect(view({}, { key: "name", down: false })).toEqual(["", "auk", "Gull", "Tern"]);
+    expect(view({}, { key: "at.lat", down: true })).toEqual(["Gull", "auk", "Tern", ""]);
+    expect(view({}, { key: "gone", down: true })).toEqual(["Gull", "auk", "Tern", ""]);
   });
 
   it("filters by words, exact values, comparisons and emptiness", () => {

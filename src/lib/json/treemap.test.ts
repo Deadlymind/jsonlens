@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { eventLog } from "../samples";
+import { titleOf } from "./labels";
 import { nodeAtPath, scan } from "./scan";
-import { GROUP, blockAt, blockOf, blockToward, layoutMap, squarify, titleOf, wholePlace, type Block } from "./treemap";
+import { GROUP, blockAt, blockOf, blockToward, layoutMap, squarify, wholePlace, type Block } from "./treemap";
 
 const area = (block: { w: number; h: number }) => block.w * block.h;
 

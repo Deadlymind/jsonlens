@@ -49,6 +49,13 @@
   --rim: #101a33;
   --on-rim: #eef2fb;
 
+  /* the band of the workspace is night in both themes */
+  --night: #101a33;
+  --on-night: #eef2fb;
+  --on-night-2: #aebbdc;
+  --night-edge: #7485bc;
+  --night-focus: #9dbbff;
+
   --display: var(--font-martian), ui-monospace, Consolas, monospace;
   --data: var(--font-martian), ui-monospace, Consolas, monospace;
   --body: var(--font-hanken), system-ui, sans-serif;
@@ -105,6 +112,8 @@
   --glass: #0f1930;
   --rim: #e7ecfa;
   --on-rim: #101a33;
+
+  --night: #080f21;
 }
 
 *,

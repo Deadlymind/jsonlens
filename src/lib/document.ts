@@ -41,7 +41,7 @@ export interface DocState {
   /** What Undo and Redo would do, or null. */
   undo: string | null;
   redo: string | null;
-  /** Somebody opened or changed something: worth keeping. */
+  /** Somebody opened a document of their own, or changed one: worth keeping. */
   touched: boolean;
 }
 
@@ -50,7 +50,11 @@ interface Meta {
   hint: Hint;
   /** Line breaks of the file, so that it is saved the way it came. */
   windows: boolean;
+  /** The text as it was opened, for looking at what was changed since then. */
+  opened: string;
 }
+
+const NEW: Meta = { name: "", hint: "auto", windows: false, opened: "" };
 
 interface Step {
   forward: Patch[];
@@ -65,6 +69,8 @@ interface Step {
   selectAfter: number;
 }
 
+/** Half a word is a broken document. Only a pause makes it worth telling. */
+const PATIENCE = 700;
 const MOST_STEPS = 400;
 /** Characters that all steps together may keep. */
 const MOST_KEPT = 120_000_000;
@@ -90,7 +96,7 @@ function join(text: string, step: Step, next: Patch): { forward: Patch; back: Pa
  */
 export class JsonDocument {
   text = "";
-  meta: Meta = { name: "", hint: "auto", windows: false };
+  meta: Meta = NEW;
   readonly engine = new Engine();
   private state: DocState = {
     version: 0,
@@ -117,6 +123,9 @@ export class JsonDocument {
   private current: Promise<void> = Promise.resolve();
   private choice = 0;
   private search = 0;
+  private turn = 0;
+  /** Who changed the text last, for everybody who follows the selection. */
+  private announce: Origin | null = null;
   private listeners = new Set<() => void>();
   private watchers = new Set<(change: Change) => void>();
   /** The last changes, to follow a place in the text from an older version to now. */
@@ -148,7 +157,7 @@ export class JsonDocument {
   /** A first document that is there from the start, before anything is drawn. Has to be small. */
   begin(text: string, meta: Partial<Meta>, path: PathSegment[]): this {
     this.text = text;
-    this.meta = { name: "", hint: "auto", windows: false, ...meta };
+    this.meta = { ...NEW, ...meta, opened: text };
     void this.engine.open(text, this.meta.hint, 1);
     const summary = this.engine.now("summary");
     const selection = this.engine.now("detail", { path }) ?? this.engine.now("detail", { node: 0 });
@@ -158,37 +167,38 @@ export class JsonDocument {
     return this;
   }
 
-  /** Open another text. The one before is one Undo away. */
-  load(raw: string, options: { name: string; hint?: Hint; label: string; path?: PathSegment[]; offset?: number; fresh?: boolean }): void {
+  /** Open another text. The one before is one Undo away, unless this is a fresh start. A sample is nobody's work until it is changed. */
+  load(raw: string, options: { name: string; hint?: Hint; label: string; path?: PathSegment[]; offset?: number; fresh?: boolean; sample?: boolean }): void {
     const text = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
     const before = this.meta;
     const selectBefore = this.at;
     const old = this.text;
-    this.meta = { name: options.name, hint: options.hint ?? "auto", windows: raw.includes("\r\n") };
+    this.meta = { name: options.name, hint: options.hint ?? "auto", windows: raw.includes("\r\n"), opened: text };
     const forward = [{ from: 0, to: old.length, insert: text }];
     const back = [{ from: 0, to: text.length, insert: old }];
     this.future = [];
     if (options.fresh) this.past = [];
     else this.remember({ forward, back, label: options.label, key: null, time: 0, before, after: this.meta, selectBefore, selectAfter: options.offset ?? 0 });
-    this.replace(text, options.offset ?? 0, !options.fresh, options.path);
+    this.replace(text, options.offset ?? 0, !options.fresh && !options.sample, options.path);
   }
 
   /** A made-up document of many megabytes, written on this device. */
-  async loadLarge(megabytes: number, name: string, label: string): Promise<void> {
+  async loadLarge(megabytes: number, name: string, label: string, fresh = false): Promise<void> {
     const version = this.state.version + 1;
     await this.engine.sample(megabytes, version);
     const text = await this.engine.ask("whole");
     if (this.state.version + 1 !== version) return;
     const old = this.text;
     const before = this.meta;
-    this.meta = { name, hint: "json", windows: false };
+    this.meta = { name, hint: "json", windows: false, opened: text };
     this.future = [];
-    this.remember({ forward: [{ from: 0, to: old.length, insert: text }], back: [{ from: 0, to: text.length, insert: old }], label, key: null, time: 0, before, after: this.meta, selectBefore: this.at, selectAfter: 0 });
+    if (!fresh) this.remember({ forward: [{ from: 0, to: old.length, insert: text }], back: [{ from: 0, to: text.length, insert: old }], label, key: null, time: 0, before, after: this.meta, selectBefore: this.at, selectAfter: 0 });
     this.text = text;
     this.at = 0;
     this.trail = [];
+    this.announce = "load";
     this.tell([{ from: 0, to: old.length, insert: text }], "load");
-    this.set({ version, length: text.length, name, reading: true, touched: true, finding: null, ...this.steps() });
+    this.set({ version, length: text.length, name, reading: true, touched: false, finding: null, ...this.steps() });
     this.plan(0);
     await this.settled();
   }
@@ -200,8 +210,9 @@ export class JsonDocument {
     this.at = at;
     this.trail = [];
     this.engine.open(text, this.meta.hint, version).catch(() => undefined);
+    this.announce = "load";
     this.tell([{ from: 0, to: old.length, insert: text }], "load");
-    this.set({ version, length: text.length, name: this.meta.name, reading: true, touched: this.state.touched || touched, finding: null, ...this.steps() });
+    this.set({ version, length: text.length, name: this.meta.name, reading: true, touched, finding: null, ...this.steps() });
     this.plan(0, path);
   }
 
@@ -261,10 +272,12 @@ export class JsonDocument {
     if (this.trail.length > 100) this.trail.shift();
     if (this.engine.near && this.text.length > 1_500_000) this.engine.open(this.text, this.meta.hint, version).catch(() => undefined);
     else this.engine.ask("change", plan === undefined ? { patches: [...patches], version } : { plan, version }).catch(() => undefined);
+    if (origin !== "text") this.announce = origin;
     this.tell(patches, origin);
     this.set({ version, length: this.text.length, name: this.meta.name, reading: true, touched: true, ...this.steps() });
     // Reading a long text again after every key would make typing slow.
-    this.plan(origin !== "text" || this.text.length < 60_000 ? 0 : this.text.length < 2_000_000 ? 140 : 450);
+    if (origin !== "text") this.plan(0);
+    else this.plan(this.text.length < 60_000 ? 0 : this.text.length < 2_000_000 ? 140 : 450, undefined, true);
   }
 
   undo(): string | null {
@@ -297,9 +310,16 @@ export class JsonDocument {
   }
 
   private replaceAll(text: string, select: number) {
-    const finding = this.state.finding;
+    const { finding } = this.state;
     this.replace(text, select, true);
+    this.announce = "history";
     this.set({ finding });
+  }
+
+  /** Another name for the file. The text stays as it is, so there is nothing to undo. */
+  rename(name: string): void {
+    this.meta = { ...this.meta, name };
+    this.set({ name, touched: true });
   }
 
   /** Change one value from the tree, the map or the table. Resolves when everything shows it. */
@@ -357,12 +377,12 @@ export class JsonDocument {
   // ---- reading ----
 
   /** Have the text read again soon, or at once. */
-  private plan(delay: number, path?: PathSegment[]) {
+  private plan(delay: number, path?: PathSegment[], typing = false) {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     const start = () => {
       this.timer = null;
-      this.current = this.read(path);
+      this.current = this.read(path, typing);
     };
     if (delay) this.timer = setTimeout(start, delay);
     else start();
@@ -378,20 +398,35 @@ export class JsonDocument {
     }
   }
 
-  private async read(path?: PathSegment[]): Promise<void> {
+  private async read(path?: PathSegment[], typing = false): Promise<void> {
     const { version } = this.state;
+    const mine = ++this.turn;
+    // Another change, or another wish for the same text, came in between.
+    const late = () => mine !== this.turn || version !== this.state.version;
     try {
       const summary = await this.engine.ask("summary");
-      if (version !== this.state.version) return;
-      const selection = summary.values ? ((path ? await this.engine.ask("detail", { path }) : null) ?? (await this.engine.ask("detail", { offset: this.at }))) : null;
-      if (version !== this.state.version) return;
+      if (late()) return;
+      if (typing && summary.faultCount && !this.state.summary?.faultCount) {
+        this.plan(PATIENCE, path);
+        return;
+      }
+      let selection = summary.values ? ((path ? await this.engine.ask("detail", { path }) : null) ?? (await this.engine.ask("detail", { offset: this.at }))) : null;
+      let { rows } = summary;
+      if (selection && selection.row < 0) {
+        const shown = await this.engine.ask("reveal", { node: selection.node });
+        selection = { ...selection, row: shown.row };
+        rows = shown.total;
+      }
+      if (late()) return;
       if (selection) this.at = selection.from;
       this.choice++;
-      this.set({ summary, selection, reading: false, rows: summary.rows, folds: this.state.folds + 1, limited: false, chosen: path ? { by: "load", count: this.state.chosen.count + 1 } : this.state.chosen });
+      const { announce } = this;
+      this.announce = null;
+      this.set({ summary, selection, reading: false, rows, folds: this.state.folds + 1, limited: false, chosen: announce ? { by: announce, count: this.state.chosen.count + 1 } : this.state.chosen });
       const { finding } = this.state;
       if (finding) await this.find(finding.typed, true);
     } catch (error) {
-      if (version !== this.state.version) return;
+      if (late()) return;
       const message = error instanceof EngineError ? error.trouble.message : "Something went wrong.";
       this.set({ reading: false, selection: null, rows: 0, summary: failed(this.state.version, this.text.length, message) });
     }
@@ -463,9 +498,9 @@ export class JsonDocument {
     this.set({ finding: { typed, result, at: -1 }, folds: this.state.folds + 1 });
   }
 
-  /** Go to the next or previous found value. */
-  async step(by: 1 | -1): Promise<Detail | null> {
-    const next = await this.engine.ask("step", { from: this.state.selection?.node ?? 0, by });
+  /** Go to the next or previous found value, from the selected one or from the start of the document. */
+  async step(by: 1 | -1, fromStart = false): Promise<Detail | null> {
+    const next = await this.engine.ask("step", { from: fromStart ? -1 : (this.state.selection?.node ?? 0), by });
     const { finding } = this.state;
     if (!next || !finding) return null;
     this.set({ finding: { ...finding, at: next.index } });

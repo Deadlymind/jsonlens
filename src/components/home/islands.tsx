@@ -4,7 +4,7 @@ import { Fragment, useMemo, useState } from "react";
 import { t } from "@/i18n";
 import { compareDocuments, patchSteps, type DiffRow } from "@/lib/json/diff";
 import { NUMBER, scan, TEXT, NULL } from "@/lib/json/scan";
-import { countLabel, listLabel } from "@/lib/words";
+import { countLabel, factsLabel } from "@/lib/words";
 import { useLocale } from "@/use-locale";
 
 const boat = (name: string, seats: number, knots: number, afloat: boolean) => ({ name, seats, knots, afloat });
@@ -89,7 +89,7 @@ export function Islands() {
   return (
     <section className="islands" aria-labelledby="islands-title">
       <div className="islands-words">
-        <h2 id="islands-title">What changed stands out of the water</h2>
+        <h2 id="islands-title">Changes stand out like islands</h2>
         <p>Two versions of a timetable are compared value by value. Lines that stayed the same sink to thin strokes; the patch on the right turns one version into the other.</p>
         <fieldset>
           <legend>What happened since spring?</legend>
@@ -107,7 +107,7 @@ export function Islands() {
       </div>
 
       <div className="sea">
-        <h3>{facts.length ? listLabel(facts) : t("Nothing changed")}</h3>
+        <h3>{facts.length ? factsLabel(facts) : t("Nothing changed")}</h3>
         <pre data-user-content="">
           {runsOf(rows).map((run) =>
             run.same ? (
@@ -132,7 +132,7 @@ export function Islands() {
       <div className="patch">
         <h3>JSON Patch</h3>
         <pre data-user-content="">
-          {steps.length ? "[" : "[]"}
+          <div className="patch-edge">{steps.length ? "[" : "[]"}</div>
           {steps.map((step, k) => (
             <Fragment key={k}>
               <div {...over(step.change)}>
@@ -147,7 +147,7 @@ export function Islands() {
               </div>
             </Fragment>
           ))}
-          {steps.length ? "]" : null}
+          {steps.length ? <div className="patch-edge">]</div> : null}
         </pre>
       </div>
     </section>

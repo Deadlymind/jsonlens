@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Edit } from "./edit";
 import { applyPatches, invertPatches, type Patch } from "./patches";
-import { Session, type ExportFormat, type ExportOptions } from "./session";
+import type { PathSegment } from "./paths";
+import { Session, type ExportFormat, type ExportOptions, type Zoom } from "./session";
 
 const fleet = `{
   "line": "Puffin Line",
@@ -134,6 +135,25 @@ describe("finding", () => {
     expect(map.hits?.filter((_, k) => !map.blocks[k].open).reduce((sum, hits) => sum + hits, 0)).toBe(2);
   });
 
+  it("zooms the map to a branch and out again when the selection leaves it", () => {
+    const desk = new Desk(fleet);
+    const ask = (zoom: Zoom | null, ...path: PathSegment[]) => desk.session.chart({ zoom, node: desk.at(...path), width: 600, height: 400 });
+    const boats: Zoom = { path: ["boats"], run: null };
+    expect(ask(null, "boats", 0)).toMatchObject({ zoom: null, trail: [{ node: 0 }] });
+    const inside = ask(boats, "boats", 1, "seats");
+    expect(inside.zoom).toEqual(boats);
+    expect(inside.blocks[inside.chosen]).toMatchObject({ name: "seats", text: "32" });
+    // The branch itself is selected: it fills the map, so no block stands for it.
+    expect(ask(boats, "boats")).toMatchObject({ zoom: boats, chosen: -1 });
+    expect(ask(boats, "ports", "hal").zoom).toBeNull();
+    expect(ask({ path: ["boats", 0], run: null }, "boats", 1).zoom).toEqual(boats);
+    expect(ask({ path: ["boats"], run: [0, 1] }, "boats", 0, "name").zoom).toEqual({ path: ["boats"], run: [0, 1] });
+    expect(ask({ path: ["boats"], run: [0, 1] }, "boats", 1).zoom).toEqual(boats);
+    expect(ask({ path: ["gone"], run: null }, "line").zoom).toBeNull();
+    const marked = desk.session.chart({ zoom: null, node: 0, marks: [desk.at("ports", "mir", "depth"), desk.at("line")], width: 600, height: 400 });
+    expect(marked.hits?.filter((_, k) => !marked.blocks[k].open).reduce((sum, hits) => sum + hits, 0)).toBe(2);
+  });
+
   it("answers a JSONPath, or says where the mistake is", () => {
     const desk = new Desk(fleet);
     expect(desk.session.find({ typed: "$.boats[?@.seats > 40].name" })).toMatchObject({ kind: "path", total: 1 });
@@ -145,7 +165,7 @@ describe("finding", () => {
 });
 
 describe("tables and other notations", () => {
-  const open = (desk: Desk, source: number, filters = {}) => desk.session.openTable({ source, view: { sort: { column: 1, down: false }, filters } });
+  const open = (desk: Desk, source: number, filters = {}) => desk.session.openTable({ source, view: { sort: { key: "seats", down: false }, filters } });
 
   it("sorts and filters a list, and writes what is shown", () => {
     const desk = new Desk(fleet);
@@ -196,6 +216,11 @@ describe("tables and other notations", () => {
     const result = session.compare({ left: fleet, right: fleet.replace("32", "36"), options: { full: false, byPosition: false } });
     expect(result).toMatchObject({ errors: [null, null], changed: 1, added: 0, removed: 0, changes: [{ path: ["boats", 1, "seats"] }] });
     expect(JSON.parse(session.patch())).toEqual([{ op: "replace", path: "/boats/1/seats", value: 36 }]);
+    expect(result.lines).toBe(result.total + 1);
+    expect(session.compareLines({ from: result.changes[0].line, to: result.changes[0].line + 2 })).toMatchObject([
+      { kind: "removed", left: '"seats": 32', right: null },
+      { kind: "added", left: null, right: '"seats": 36' },
+    ]);
     expect(session.compareRows({ from: result.changes[0].row, to: result.changes[0].row + 1 })).toMatchObject([{ left: '"seats": 32', right: '"seats": 36' }]);
     expect(session.compare({ left: "{", right: "{}", options: { full: false, byPosition: false } }).errors).toMatchObject([{ line: 1 }, null]);
   });

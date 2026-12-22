@@ -4,11 +4,13 @@ import { rtl } from "@/i18n";
 import type { JsonDocument } from "@/lib/document";
 import type { PathSegment } from "@/lib/json/paths";
 import type { Peek } from "@/lib/json/session";
+import { ARRAY } from "@/lib/json/scan";
 import { blockAt, blockToward } from "@/lib/json/treemap";
-import { factsOfSeen, nameOfSeen, type Seen } from "./lens";
+import { factsOfSeen, nameOfSeen, type Seen } from "@/components/map/lens";
+import { centreOf, park, peekOf, type Point } from "@/components/map/sheet";
+import { useGlide } from "@/components/map/use-glide";
 import type { Scene } from "./scene";
-import { centreOf, park, PEEK, type Point } from "./sheets";
-import { useGlide } from "./use-sheet";
+import { cornerOn } from "./sheets";
 
 interface Gaze {
   scene: Scene;
@@ -40,7 +42,7 @@ export function useLens({ doc, scene, area, lens, onOpen }: { doc: JsonDocument;
     const glass = lens.current;
     if (!box || !glass) return;
     const { clientWidth: width, clientHeight: height } = box;
-    const place = park({ x: (at.x / scene.layout.width) * width, y: (at.y / scene.layout.height) * height }, glass.offsetWidth / 2, width, height, scene.sheet);
+    const place = park({ x: (at.x / scene.layout.width) * width, y: (at.y / scene.layout.height) * height }, glass.offsetWidth / 2, width, height, cornerOn(scene.sheet, width, height));
     glide({ x: place.x / width, y: place.y / height });
   };
 
@@ -56,10 +58,10 @@ export function useLens({ doc, scene, area, lens, onOpen }: { doc: JsonDocument;
     const mine = ++asked.current;
     const show = (peek: Peek) => {
       if (mine !== asked.current) return;
-      const words = wanted.text ? `${wanted.text.slice(0, 160)}. ` : "";
+      const words = peek.kind > ARRAY && !peek.to ? `${peek.lines[0].tokens[0].text.slice(0, 200)}, ` : "";
       setGaze({ scene, block: k, seen: { kind: "value", peek }, spoken: aloud ? `${nameOfSeen(peek)}: ${words}${factsOfSeen(peek)}` : "" });
     };
-    const input = { node: wanted.node, from: wanted.from, to: wanted.to, ...PEEK };
+    const input = { node: wanted.node, from: wanted.from, to: wanted.to, ...peekOf(wanted.kind) };
     // Small documents answer at once, so the glass never lags behind.
     if (doc.engine.near) show(doc.engine.now("peek", input));
     else doc.engine.ask("peek", input).then(show, () => undefined);

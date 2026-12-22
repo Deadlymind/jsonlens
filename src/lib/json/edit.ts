@@ -7,6 +7,8 @@ export type Edit =
   /** Replace a value. `value` is JSON text. */
   | { do: "set"; node: number; value: string }
   | { do: "rename"; node: number; name: string }
+  /** Both at once. */
+  | { do: "change"; node: number; name: string | null; value: string }
   | { do: "remove"; nodes: number[] }
   /** Put a value into a container, before the child that is at this position now. */
   | { do: "add"; parent: number; at: number; name: string | null; value: string }
@@ -109,6 +111,12 @@ export function planEdit(doc: DocIndex, edit: Edit): Plan {
       return planSet(doc, edit.node, edit.value);
     case "rename":
       return planRename(doc, edit.node, edit.name);
+    case "change": {
+      const { patches, select } = planSet(doc, edit.node, edit.value);
+      if (edit.name === null || edit.name === nameOf(doc, edit.node)) return { patches, select };
+      const renamed = planRename(doc, edit.node, edit.name);
+      return { patches: [...renamed.patches, ...patches], select: renamed.select };
+    }
     case "remove":
       return planRemove(doc, edit.nodes);
     case "add":

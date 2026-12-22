@@ -1,15 +1,16 @@
 import type { JsonDocument } from "@/lib/document";
 import type { JsonError } from "@/lib/json/scan";
-import { nameBlocks, type Block, type MapLayout } from "@/lib/json/treemap";
-import type { Seen } from "./lens";
-import { centreOf, cutSheet, first, PEEK, SHEETS, sheetNames, type Cut, type Point, type SheetName } from "./sheets";
+import { nameBlocks } from "@/lib/json/labels";
+import type { Block, MapLayout, Mix } from "@/lib/json/treemap";
+import type { Seen } from "@/components/map/lens";
+import { centreOf, cutSheet, peekOf, type Cut, type Point } from "@/components/map/sheet";
+import { cornerOn, first, SHEETS, sheetNames, type SheetName } from "./sheets";
 
 /** Everything the map on the home page shows of one document. */
 export interface Scene {
   sheet: SheetName;
   layout: MapLayout;
-  /** Shares of text, numbers, true or false, and null. */
-  mix: readonly [number, number, number, number];
+  mix: Mix;
   values: number;
   bytes: number;
   /** How much of the text could be read. */
@@ -58,7 +59,7 @@ export async function paintScene(doc: JsonDocument, sheet: SheetName, width: num
   const { summary, version } = doc.snapshot();
   if (!summary) return null;
   const share = summary.faultCount ? summary.read / Math.max(1, summary.length) : 1;
-  const { areas, crack } = cutSheet(sheet, width, height, share);
+  const { areas, crack } = cutSheet(width, height, share, cornerOn(sheet, width, height));
   const room = areas.reduce((sum, area) => sum + area.w * area.h, 0);
   // At most some 1,200 blocks, so that even a document of many megabytes is drawn at once.
   const layout = await doc.engine.ask("map", { place: null, width, height, options: { areas, smallest: Math.max(SHEETS[sheet].smallest, room / 1200) } });
@@ -70,8 +71,8 @@ export async function paintScene(doc: JsonDocument, sheet: SheetName, width: num
   } else {
     const block = landmark(layout.blocks);
     if (block < 0) return null;
-    const { node, from, to } = layout.blocks[block];
-    rest = { at: centreOf(layout.blocks[block]), block, seen: { kind: "value", peek: await doc.engine.ask("peek", { node, from, to, ...PEEK }) } };
+    const { node, from, to, kind } = layout.blocks[block];
+    rest = { at: centreOf(layout.blocks[block]), block, seen: { kind: "value", peek: await doc.engine.ask("peek", { node, from, to, ...peekOf(kind) }) } };
   }
   if (doc.snapshot().version !== version) return null;
   return { sheet, layout, mix: layout.mix, values: summary.values, bytes: summary.size, read: share, time: summary.time, crack, fault, unread: crack && fault ? doc.text.slice(fault.offset, fault.offset + 9000) : "", rest };

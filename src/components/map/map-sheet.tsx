@@ -13,7 +13,7 @@ function Label({ block, width, height }: { block: Block; width: number; height: 
   return (
     <div className={isBare(block) ? "map-label strip" : "map-label"} style={placed(block.open ? { ...block, h: block.head } : block, width, height)}>
       {block.name ? <b>{block.name}</b> : null}
-      {block.text}
+      {block.text || null}
       {block.picture ? <img src={block.picture} alt="" /> : null}
     </div>
   );
@@ -31,9 +31,7 @@ export const MapSheet = memo(function MapSheet({ layout, className = "", hits, c
         ))}
         {hits ? layersOf(shown.filter((block) => !block.open)).map(({ name, d }) => <path key={`hit-${name}`} className={name} d={d} />) : null}
       </svg>
-      {blocks.map((block, k) => (
-        <Label key={k} block={block} width={width} height={height} />
-      ))}
+      {blocks.map((block, k) => (hits && !isBare(block) && !hits[k] ? null : <Label key={k} block={block} width={width} height={height} />))}
       {children}
     </div>
   );

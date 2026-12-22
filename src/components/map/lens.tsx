@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { CodeLines } from "@/components/ui/code-lines";
+import { breakLines } from "@/lib/json/labels";
 import type { Around } from "@/lib/json/paint";
 import { toDotPath } from "@/lib/json/paths";
 import { ARRAY } from "@/lib/json/scan";
 import type { Peek } from "@/lib/json/session";
-import { holdsLabel, kindLabel, listLabel, numberLabel, pathLabel, placeLabel, shareLabel, sizeLabel } from "@/lib/words";
+import { wrapLines } from "@/lib/json/wrap";
+import { factsLabel, holdsLabel, kindLabel, numberLabel, pathLabel, placeLabel, shareLabel, sizeLabel } from "@/lib/words";
 
 /** What is under the lens: a value (or a run of items), or the place where reading stopped. */
 export type Seen = { kind: "value"; peek: Peek } | { kind: "fault"; around: Around };
@@ -13,15 +15,39 @@ const LETTERS = 52;
 const short = (text: string) => (text.length <= LETTERS ? text : `…${text.slice(1 - LETTERS)}`);
 
 export const nameOfSeen = ({ path, from, to }: Peek) => (to ? `${toDotPath(path)}[${numberLabel(from)}–${numberLabel(to - 1)}]` : pathLabel(path));
-export const factsOfSeen = ({ kind, count, bytes, share, from, to }: Peek) => listLabel([to ? holdsLabel(ARRAY, to - from) : kind <= ARRAY ? holdsLabel(kind, count) : kindLabel(kind), sizeLabel(bytes), shareLabel(share)]);
+export const factsOfSeen = ({ kind, count, bytes, share, from, to }: Peek) => factsLabel([to ? holdsLabel(ARRAY, to - from) : kind <= ARRAY ? holdsLabel(kind, count) : kindLabel(kind), sizeLabel(bytes), shareLabel(share)]);
+
+/** Letters and lines that fit into the glass at the size for a whole object. */
+const GLASS = { width: 30, lines: 8 };
+/** Letter sizes for a single value, as shares of the lens: a magnifying glass shows small things large. */
+const SIZES = [0.15, 0.115, 0.09, 0.07, 0.055, 0.045, 0.0362];
+
+function magnify(text: string): { text: string; size: number } {
+  for (const size of SIZES) {
+    const letters = Math.floor(0.68 / (size * 0.6));
+    const shown = breakLines(text, letters, Math.max(1, Math.floor(0.54 / (size * 1.35))));
+    if (shown !== null && (!shown.endsWith("…") || size === SIZES.at(-1))) return { text: shown, size };
+  }
+  return { text, size: 0.0362 };
+}
 
 function Glass({ seen }: { seen: Seen }) {
   if (seen.kind === "value") {
-    const { picture, lines, cut } = seen.peek;
+    const { picture, lines, kind, to } = seen.peek;
     if (picture) return <img className="lens-picture" src={picture} alt="" />;
+    if (kind > ARRAY && !to) {
+      const [token] = lines[0].tokens;
+      const { text, size } = magnify(token.text);
+      return (
+        <pre className={`lens-value t-${token.tone}`} style={{ fontSize: `calc(var(--d) * ${size})` }}>
+          {text}
+        </pre>
+      );
+    }
+    const wrapped = wrapLines(lines, GLASS.width, GLASS.lines);
     return (
       <pre className="lens-code">
-        <CodeLines lines={lines} cut={cut} />
+        <CodeLines lines={wrapped.lines} cut={wrapped.cut || seen.peek.cut} />
       </pre>
     );
   }

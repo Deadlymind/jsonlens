@@ -40,11 +40,10 @@
   padding: clamp(8px, 3cqh, 22px) 28px 0 var(--side);
 }
 .hero h1 {
-  font-size: clamp(40px, min(12.4cqw, 18.4cqh), 112px);
+  font-size: clamp(40px, min(16.2cqw, 21.2cqh), 124px);
   font-weight: 800;
   letter-spacing: -0.055em;
   line-height: 0.98;
-  max-width: 7.2em;
   text-wrap: wrap;
 }
 html:not([lang="en"]) .hero h1 {
@@ -64,61 +63,14 @@ html:not([lang="en"]) .hero h1 {
   gap: 10px;
 }
 
-.spot {
-  position: absolute;
-  left: var(--l);
-  top: var(--t);
-  width: var(--w);
-  height: var(--h);
-  outline: 3px solid var(--rim);
-  outline-offset: -1px;
-  pointer-events: none;
-}
-
-.lens {
+.hero .lens {
   --d: min(43.55cqh, 420px);
   --x: var(--wide-x);
   --y: var(--wide-y);
-  position: absolute;
-  z-index: 2;
-  left: 0;
-  top: 0;
-  width: var(--d);
-  height: var(--d);
-  translate: calc(var(--x) * 100cqw - 50%) calc(var(--y) * 100cqh - 50%);
-  border-radius: 50%;
-  pointer-events: none;
-  will-change: translate;
 }
 .held .lens {
   pointer-events: auto;
 }
-.lens:focus-visible {
-  outline: 4px solid var(--accent);
-  outline-offset: 3px;
-}
-.unread {
-  position: absolute;
-  inset: 0;
-  background: var(--ground);
-  color: color-mix(in srgb, var(--ink-2) 62%, var(--ground));
-}
-.unread p {
-  position: absolute;
-  inset: 0;
-  padding: 10px 16px 0 26px;
-  white-space: pre-wrap;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  text-wrap: wrap;
-}
-.crack polyline {
-  fill: none;
-  stroke: var(--fault);
-  stroke-width: 4;
-  vector-effect: non-scaling-stroke;
-}
-
 .hero-busy {
   position: absolute;
   z-index: 4;
@@ -154,13 +106,13 @@ html:not([lang="en"]) .hero h1 {
   font-size: 16px;
   line-height: 1.45;
 }
-.hero-note-head {
+.note-head {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   width: 100%;
 }
-.hero-note-head .icon-btn {
+.note-head .icon-btn {
   margin: -8px;
 }
 .hero-note ul {
@@ -189,40 +141,8 @@ html:not([lang="en"]) .hero h1 {
   color: var(--ink-2);
   font-size: 15px;
 }
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 22px;
+.hero-bar .legend {
   margin-inline-start: auto;
-  font-size: 15px;
-}
-.legend li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.legend .none {
-  color: var(--ink-2);
-}
-.swatch {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  background: var(--none-block);
-}
-.swatch.b-text {
-  background: var(--text-block);
-}
-.swatch.b-number {
-  background: var(--number-block);
-}
-.swatch.b-bool {
-  background: var(--bool-block);
-}
-.measure {
-  flex: none;
-  border: 1.5px solid currentColor;
 }
 
 @media (max-width: 1099px) {
@@ -251,7 +171,7 @@ html:not([lang="en"]) .hero h1 {
   .on-middle {
     display: block;
   }
-  .lens {
+  .hero .lens {
     --d: 40.25cqw;
     --x: var(--middle-x);
     --y: var(--middle-y);
@@ -268,17 +188,44 @@ html:not([lang="en"]) .hero h1 {
   .hero-bar {
     padding-block: 16px;
   }
-  .legend {
+  .hero-bar .legend {
     margin-inline-start: 0;
   }
 }
+/* On a phone the map follows right after its title, and the button right after the map. */
 @media (max-width: 639px) {
-  .hero-words p {
-    font-size: 17px;
+  .hero {
+    display: flex;
+    flex-direction: column;
+  }
+  .hero-words {
+    display: contents;
+  }
+  .hero > *,
+  .hero-words > * {
+    order: 5;
+  }
+  .hero h1 {
+    order: 0;
+    padding: 14px var(--side) 16px;
+  }
+  .hero-map {
+    order: 1;
+  }
+  .hero-note,
+  .hero-note.at-start {
+    order: 2;
   }
   .hero-buttons {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    order: 3;
+    padding: 14px var(--side) 0;
+  }
+  .hero-words p {
+    order: 4;
+    padding: 18px var(--side) 0;
+    font-size: 17px;
   }
   .hero-buttons .main {
     grid-column: 1 / -1;
@@ -292,19 +239,16 @@ html:not([lang="en"]) .hero h1 {
   .on-phone {
     display: block;
   }
-  .lens {
+  .hero .lens {
     --d: 69.23cqw;
     --x: var(--phone-x);
     --y: var(--phone-y);
   }
-  .lens-path {
+  .hero .lens-path {
     font-size: 15.5px;
   }
-  .lens-facts {
+  .hero .lens-facts {
     font-size: 17px;
-  }
-  .lens-code {
-    font-size: calc(var(--d) * 0.0405);
   }
   .hero-bar .choice {
     width: 100%;
@@ -314,12 +258,12 @@ html:not([lang="en"]) .hero h1 {
     min-height: 44px;
     padding-inline: 8px;
   }
-  .legend {
+  .hero-bar .legend {
     gap: 8px 18px;
   }
 }
 @media (pointer: coarse) {
-  .lens {
+  .hero .lens {
     pointer-events: auto;
     touch-action: none;
   }
@@ -422,7 +366,7 @@ html:not([lang="en"]) .hero h1 {
 
 /* ---- a question for the map ---- */
 
-.home > .question {
+.home > section.question {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
   gap: clamp(28px, 4vw, 64px);
@@ -626,8 +570,8 @@ html:not([lang="en"]) .hero h1 {
   padding: 5px 16px 5px 4ch;
   text-indent: -2ch;
 }
-.patch pre {
-  text-indent: 1ch;
+.patch pre > .patch-edge {
+  padding-block: 0;
 }
 
 /* ---- the other tools ---- */
@@ -675,7 +619,7 @@ html:not([lang="en"]) .hero h1 {
   .pane-yaml {
     border-top: 1px solid var(--line);
   }
-  .home > .question {
+  .home > section.question {
     grid-template-columns: minmax(0, 1fr);
     padding-inline: 0;
   }
@@ -709,6 +653,22 @@ html:not([lang="en"]) .hero h1 {
   }
   .pane-yaml {
     border-inline-start: 0;
+  }
+  .pane-table table {
+    font-size: 15px;
+  }
+  .pane-table th {
+    padding-inline: 8px;
+  }
+  .pane-table td > input {
+    min-width: 60px;
+    padding-inline: 8px;
+  }
+  .pane-table td:first-child > input {
+    min-width: 128px;
+  }
+  .pane-table td .check {
+    padding-inline: 8px;
   }
   .question-list .plain {
     min-height: 44px;

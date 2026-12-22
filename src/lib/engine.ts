@@ -68,12 +68,17 @@ export class Engine {
     return this.session !== null;
   }
 
-  open(text: string, hint: Hint, version: number): Promise<Summary> {
-    const near = text.length <= INLINE || typeof Worker === "undefined";
+  /** Choose between the page and the worker for work of so many characters. */
+  fit(characters: number): void {
+    const near = characters <= INLINE || typeof Worker === "undefined";
     if (near && !this.session) {
       this.session = new Session();
       this.forget();
     } else if (!near) this.session = null;
+  }
+
+  open(text: string, hint: Hint, version: number): Promise<Summary> {
+    this.fit(text.length);
     return this.ask("open", { text, hint, version });
   }
 

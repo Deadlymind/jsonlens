@@ -26,6 +26,53 @@ export function paint(line: string): Token[] {
   return out;
 }
 
+/** Anything that hands out a piece of its text, such as the document of the editor. */
+export interface Slices {
+  sliceString(from: number, to: number): string;
+}
+
+interface Stop {
+  at: number;
+  inside: boolean;
+}
+
+const STRIDE = 65_536;
+const counted = new WeakMap<Slices, Map<number, Stop[]>>();
+
+/**
+ * Whether a place is inside of quotes, counted from the start of its line.
+ * What was counted is kept, so scrolling through a line of several megabytes stays smooth.
+ */
+export function insideText(text: Slices, line: number, place: number): boolean {
+  let lines = counted.get(text);
+  if (!lines) counted.set(text, (lines = new Map()));
+  let stops = lines.get(line);
+  if (!stops) lines.set(line, (stops = [{ at: line, inside: false }]));
+  const walk = ({ at, inside }: Stop, to: number): Stop => {
+    const piece = text.sliceString(at, to);
+    let now = inside;
+    let i = 0;
+    for (; i < piece.length; i++) {
+      const c = piece.charCodeAt(i);
+      if (c === 34) now = !now;
+      else if (c === 92 && now) i++;
+    }
+    return { at: at + i, inside: now };
+  };
+  for (let last = stops[stops.length - 1]; last.at + STRIDE <= place; last = stops[stops.length - 1]) stops.push(walk(last, last.at + STRIDE));
+  let k = Math.min(stops.length - 1, Math.floor((place - line) / STRIDE));
+  while (stops[k].at > place) k--;
+  return walk(stops[k], place).inside;
+}
+
+/** Colours for a piece of a line that begins in the middle of a text, or not. */
+export function paintFrom(piece: string, inside: boolean): Token[] {
+  if (!inside) return paint(piece);
+  const [first, ...rest] = paint(`"${piece}`);
+  first.text = first.text.slice(1);
+  return first.text ? [first, ...rest] : rest;
+}
+
 export interface Around {
   lines: Line[];
   /** Number of the first line. */

@@ -1,7 +1,7 @@
 import { removeKey } from "../kit/store";
 
-/** Names under which this browser keeps the work in progress. */
-export const DRAFTS = { document: "jsonlens-document", compare: "jsonlens-compare", convert: "jsonlens-convert", schema: "jsonlens-schema", handover: "jsonlens-handover" } as const;
+/** Names under which this browser keeps the work in progress. "earlier" is the document before the one that is open. */
+export const DRAFTS = { document: "jsonlens-document", earlier: "jsonlens-earlier", compare: "jsonlens-compare", convert: "jsonlens-convert", schema: "jsonlens-schema", handover: "jsonlens-handover" } as const;
 
 /** Where the versions before this one kept a document. */
 export const OLD_DOCUMENT = "jsonlens:doc";
