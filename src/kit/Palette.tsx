@@ -5,7 +5,7 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { languages } from "../app/language";
 import { t } from "../i18n";
 import { apps } from "./apps";
-import { type Command, keysOf, useCommandList } from "./commands";
+import { keysOf, type Listed, runCommand, useCommandList } from "./commands";
 import { useKitText } from "./i18n";
 import { printed } from "./keys";
 import { Sheet, showPanel } from "./panels";
@@ -52,7 +52,7 @@ function Contents({ pages }: { pages: readonly Page[] }) {
     location.href = href;
   };
   const rows: Row[] = [
-    ...commands.filter((command) => !command.onlyKeys).map((command: Command) => ({ id: command.id, title: t(command.title), group: command.group ? t(command.group) : k("Do"), keys: keysOf(command)[0], also: `${command.also ?? ""} ${command.title}`, run: command.run })),
+    ...commands.flatMap(({ onlyKeys, run, ...command }: Listed) => (onlyKeys || !run ? [] : [{ id: command.id, title: t(command.title), group: command.group ? t(command.group) : k("Do"), keys: keysOf(command)[0], also: `${command.also ?? ""} ${command.title}`, run: () => runCommand(command.id) }])),
     ...pages.map((page) => ({ id: `page-${page.href}`, title: t(page.title), group: k("Go to"), also: page.title, run: go(page.href) })),
     { id: "k-theme", title: resolvedTheme === "dark" ? k("Switch to light colours") : k("Switch to dark colours"), group: k("Settings"), also: "theme dark light mode", run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark") },
     { id: "k-keys", title: k("Keyboard shortcuts"), group: k("Settings"), keys: "?", also: "keys help", run: () => showPanel("keys") },

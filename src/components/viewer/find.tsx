@@ -91,8 +91,9 @@ export function Find() {
       <input
         ref={field}
         className="data"
+        translate="no"
         data-search-field=""
-        aria-label="Search keys and values, or write a JSONPath"
+        aria-label={t("Search keys and values, or write a JSONPath")}
         placeholder={t("Search, or $..path")}
         value={typed}
         spellCheck={false}

@@ -41,7 +41,7 @@ export function ValueItems({ from }: { from: Origin }) {
   const alone = inside < 0;
   return (
     <>
-      <p className="menu-title data" data-user-content="">
+      <p className="menu-title data" data-user-content="" translate="no">
         {selection.trail.at(-1)?.name ?? (alone ? doc.meta.name : `[${order}]`)}
       </p>
       <MenuItem icon={<PenLine size={18} aria-hidden="true" />} keys="enter" onSelect={() => void changeValue(desk)}>

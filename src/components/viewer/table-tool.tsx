@@ -303,7 +303,8 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
       <div className="pane-head table-head">
         <select
           className="field data"
-          aria-label="List"
+          translate="no"
+          aria-label={t("List")}
           value={place}
           data-user-content=""
           onChange={(event) => {

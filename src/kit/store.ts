@@ -1,5 +1,7 @@
 // A small key and value store on this device. It holds files and pictures as
 // well as text, which localStorage cannot.
+import { asideOf } from "./keep";
+
 const database = "loadout";
 const table = "drafts";
 let opening: Promise<IDBDatabase> | undefined;
@@ -55,7 +57,8 @@ export const removeKeys = (keys: readonly string[]): Promise<void> =>
     for (const key of keys) store.delete(key);
     commit();
   });
-export const removeKey = (key: string): Promise<void> => removeKeys([key]);
+/** Removes what is stored under `key`, and with it the version of another tab, if there is one. */
+export const removeKey = (key: string): Promise<void> => removeKeys([key, asideOf(key)]);
 /** Moves what is stored under `key` to `aside`, then stores `value` under `key`. */
 export const replaceKey = (key: string, value: unknown, aside: string): Promise<void> =>
   change((store, commit) => {

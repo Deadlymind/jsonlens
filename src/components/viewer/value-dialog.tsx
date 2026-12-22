@@ -79,13 +79,13 @@ export function ValueDialog({ request, onClose }: { request: ValueRequest; onClo
           void save();
         }}
       >
-        <p className="value-place data" data-user-content="">
+        <p className="value-place data" data-user-content="" translate="no">
           {pathLabel(place)}
         </p>
         {named ? (
           <label className="value-row">
             <span>Name</span>
-            <input className="field data" value={name} autoFocus={request.do === "add"} spellCheck={false} autoComplete="off" autoCapitalize="off" aria-invalid={fault?.on === "name"} aria-describedby={fault?.on === "name" ? `${id}-fault` : undefined} onChange={(event) => (setName(event.target.value), setFault(null))} />
+            <input className="field data" translate="no" value={name} autoFocus={request.do === "add"} spellCheck={false} autoComplete="off" autoCapitalize="off" aria-invalid={fault?.on === "name"} aria-describedby={fault?.on === "name" ? `${id}-fault` : undefined} onChange={(event) => (setName(event.target.value), setFault(null))} />
             {faultOn("name")}
           </label>
         ) : null}
@@ -107,11 +107,12 @@ export function ValueDialog({ request, onClose }: { request: ValueRequest; onClo
         ) : kind === "null" ? (
           <p>Null stands for “nothing here”.</p>
         ) : kind === "number" ? (
-          <input className="field data" aria-label="Value" inputMode="decimal" autoComplete="off" autoFocus={request.do === "change"} value={typed} aria-invalid={fault?.on === "value"} aria-describedby={fault?.on === "value" ? `${id}-fault` : undefined} onChange={(event) => (setTyped(event.target.value), setFault(null))} />
+          <input className="field data" translate="no" aria-label={t("Value")} inputMode="decimal" autoComplete="off" autoFocus={request.do === "change"} value={typed} aria-invalid={fault?.on === "value"} aria-describedby={fault?.on === "value" ? `${id}-fault` : undefined} onChange={(event) => (setTyped(event.target.value), setFault(null))} />
         ) : (
           <textarea
             className={kind === "json" ? "field paste-field data" : "field paste-field"}
-            aria-label="Value"
+            translate={kind === "json" ? "no" : undefined}
+            aria-label={t("Value")}
             rows={kind === "json" || typed.length > 200 ? 10 : 4}
             autoFocus={request.do === "change"}
             spellCheck={false}

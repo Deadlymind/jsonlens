@@ -108,7 +108,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   width: 40px;
   height: 40px;
   border: 0;
-  border-radius: 10px;
+  border-radius: min(10px, var(--k-radius));
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -143,7 +143,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   height: 22px;
   padding-inline: 5px;
   border: 1px solid var(--k-line);
-  border-radius: 5px;
+  border-radius: min(5px, var(--k-radius));
   background: color-mix(in srgb, var(--k-ink) 5%, transparent);
   color: var(--k-muted);
   font: 500 12px/1 system-ui, sans-serif;
@@ -158,7 +158,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: min(10px, var(--k-radius));
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -231,7 +231,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   gap: 12px;
   align-items: flex-start;
   padding: 9px 10px;
-  border-radius: 10px;
+  border-radius: min(10px, var(--k-radius));
   text-decoration: none;
 }
 .k-shelves a:hover {
@@ -298,7 +298,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   gap: 10px;
   min-height: 42px;
   padding: 6px 12px;
-  border-radius: 9px;
+  border-radius: min(9px, var(--k-radius));
   cursor: pointer;
 }
 .k-row > span:not(.k-keys) {
@@ -328,7 +328,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   height: 40px;
   padding-inline: 12px 8px;
   border: 1px solid var(--k-line);
-  border-radius: 10px;
+  border-radius: min(10px, var(--k-radius));
   background: transparent;
   color: inherit;
   font: inherit;
@@ -432,7 +432,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   width: 100%;
   padding: 9px 10px;
   border: 0;
-  border-radius: 9px;
+  border-radius: min(9px, var(--k-radius));
   background: transparent;
   color: inherit;
   font: inherit;
@@ -540,7 +540,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   min-height: 36px;
   padding-inline: 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: min(8px, var(--k-radius));
   background: color-mix(in srgb, var(--k-ink) 9%, transparent);
   color: inherit;
   font: inherit;
@@ -563,7 +563,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   min-height: 34px;
   padding-inline: 8px 12px;
   border: 1px solid var(--k-line);
-  border-radius: 8px;
+  border-radius: min(8px, var(--k-radius));
   background: transparent;
   color: inherit;
   font: inherit;
@@ -633,6 +633,19 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   }
   .k-toast {
     width: 100%;
+  }
+  .k-toast[data-wide] {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 0;
+  }
+  .k-toast[data-wide] .k-icon-button {
+    grid-area: 1 / 2;
+  }
+  .k-toast[data-wide] .k-toast-action {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-block-end: 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

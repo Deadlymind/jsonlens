@@ -10,7 +10,7 @@ import type { Finding } from "@/lib/document";
 import { toJsonPath } from "@/lib/json/paths";
 import { ARRAY } from "@/lib/json/scan";
 import { useDocument } from "@/lib/use-document";
-import { numberLabel, pathLabel, timeLabel } from "@/lib/words";
+import { numberLabel, pathLabel } from "@/lib/words";
 import { stampOf, useAnswer, useDesk } from "./desk";
 
 /** Everything that was found, one below the other, to walk through or to take along. */
@@ -64,12 +64,9 @@ export function Matches({ finding }: { finding: Finding }) {
         <button type="button" className="btn small" disabled={!count && !result.computed} onClick={() => void download()}>
           Download
         </button>
-        <span className="matches-time" data-user-content="">
-          {timeLabel(result.time)}
-        </span>
       </div>
       {result.computed ? (
-        <p className="matches-computed data t-number">{result.computed.map((one) => numberLabel(one)).join(", ")}</p>
+        <p className="matches-computed data t-number" translate="no">{result.computed.map((one) => numberLabel(one)).join(", ")}</p>
       ) : (
         <div ref={attach} className="rows" role="listbox" tabIndex={0} dir="ltr" aria-label="Matches" data-user-content="" translate="no" onKeyDown={keys}>
           <div role="presentation" style={{ height: count * height }}>

@@ -27,8 +27,10 @@ export const timeLabel = (ms: number) => t("{count} ms", { count: numberLabel(ms
 
 export const listLabel = (words: readonly string[]) => new Intl.ListFormat(locale()).format(words);
 
+const COMMAS: Record<string, string> = { ar: "، ", ur: "، ", ja: "、", zh: "、" };
+
 /** Facts about one thing, side by side and without an "and". */
-export const factsLabel = (facts: readonly string[]) => new Intl.ListFormat(locale(), { type: "unit", style: "short" }).format(facts);
+export const factsLabel = (facts: readonly string[]) => facts.join(COMMAS[locale().slice(0, 2)] ?? ", ");
 
 /** A number with its noun. The number is written the way the language does it. */
 export function countLabel(n: number, one: string, other: string, more = false): string {

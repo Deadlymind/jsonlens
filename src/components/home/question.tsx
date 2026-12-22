@@ -47,7 +47,7 @@ export function Question() {
         <label className="question-field">
           <span className="sr">Search or JSONPath</span>
           <Search size={18} aria-hidden="true" />
-          <input className="data" value={typed} spellCheck={false} autoComplete="off" autoCapitalize="off" onChange={(event) => setTyped(event.target.value)} aria-describedby="question-result" />
+          <input className="data" translate="no" value={typed} spellCheck={false} autoComplete="off" autoCapitalize="off" onChange={(event) => setTyped(event.target.value)} aria-describedby="question-result" />
         </label>
         <ul className="question-list">
           {QUESTIONS.map(({ label, path }) => (

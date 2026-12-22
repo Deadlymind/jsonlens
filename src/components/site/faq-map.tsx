@@ -4,10 +4,10 @@ import { squarify, type Rect } from "@/lib/json/treemap";
 import { placed } from "@/components/map/map-sheet";
 import { OpenPageData } from "./open-page-data";
 
-/** The sizes that the map is laid out for. The style sheet shows the one that fits. */
-const SHEETS = { wide: { w: 1200, h: 340 }, middle: { w: 980, h: 420 }, small: { w: 640, h: 600 } };
+/** The shapes that the map is laid out for. They are stretched to about twice their width, so that the blocks are wide enough for long words. */
+const SHEETS = { wide: { w: 740, h: 400 }, middle: { w: 580, h: 400 }, small: { w: 310, h: 400 } };
 
-/** Every question gets a block for its bytes. The large ones are laid out first, that keeps all of them close to square. */
+/** Every question gets a block for its bytes. The large ones are laid out first, that keeps all of them in a good shape. */
 function layOut(weights: readonly number[], { w, h }: { w: number; h: number }): CSSProperties[] {
   const order = weights.map((_, k) => k).sort((a, b) => weights[b] - weights[a]);
   const places = squarify(order.map((k) => weights[k]), { x: 0, y: 0, w, h });
@@ -31,7 +31,9 @@ export function FaqMap({ entries }: { entries: readonly object[] }) {
             <ol key={name} className={`faq-${name}`}>
               {faqs.map(({ id, q }, k) => (
                 <li key={id} style={places[k]}>
-                  <a href={`#${id}`}>{q}</a>
+                  <a href={`#${id}`}>
+                    <span>{q}</span>
+                  </a>
                 </li>
               ))}
             </ol>

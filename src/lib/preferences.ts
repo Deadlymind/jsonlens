@@ -16,9 +16,9 @@ const KEY = "jsonlens-view";
 const DEFAULTS: Preferences = { indent: "2", wrap: false, remember: true, lens: true, cuts: [0.3, 0.57] };
 const INDENTS: readonly unknown[] = ["2", "4", "tab", "fit"] satisfies Preferences["indent"][];
 
-/** Only what looks right is taken over: the storage may hold anything. */
-export function readPreferences(kept: string | null, old: (key: string) => string | null): Preferences {
-  const out = { ...DEFAULTS };
+/** Only what looks right is taken over: the storage may hold anything. On a narrow screen long lines wrap from the start. */
+export function readPreferences(kept: string | null, old: (key: string) => string | null, narrow = false): Preferences {
+  const out = { ...DEFAULTS, wrap: narrow };
   let saved: Record<string, unknown> = {};
   try {
     const value: unknown = kept ? JSON.parse(kept) : { indent: old("jsonlens:indent"), remember: old("jsonlens:remember") !== "0" };
@@ -39,7 +39,7 @@ const listeners = new Set<() => void>();
 function now(): Preferences {
   if (current) return current;
   try {
-    current = readPreferences(localStorage.getItem(KEY), (key) => localStorage.getItem(key));
+    current = readPreferences(localStorage.getItem(KEY), (key) => localStorage.getItem(key), matchMedia("(max-width: 759px)").matches);
   } catch {
     current = DEFAULTS;
   }

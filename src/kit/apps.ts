@@ -181,7 +181,8 @@ export function kindsOf(file: { name: string; type: string }): Kind[] {
 
 /** Apps that can do something with this file, with what they would do. */
 export function takersOf(file: { name: string; type: string }, except?: string): { app: App; does: string }[] {
-  const kinds = kindsOf(file);
+  // A chat comes from a phone. A ZIP or text file that an app has just made never is one.
+  const kinds = kindsOf(file).filter((kind) => kind !== "chat");
   return apps.flatMap((app) => {
     if (app.id === except) return [];
     const kind = kinds.find((one) => app.takes?.[one]);

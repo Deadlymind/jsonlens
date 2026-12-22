@@ -1,5 +1,6 @@
 "use client";
 import { useRef } from "react";
+import { t } from "@/i18n";
 import { Modal } from "./modal";
 
 /** Somewhere to paste to, for phones and for everybody who looks for a field. A paste is enough, no button needed. */
@@ -14,11 +15,12 @@ export function PasteDialog({ title, action, onText, onClose }: { title: string;
       <textarea
         ref={field}
         className="field paste-field data"
+        translate="no"
         aria-label={title}
         rows={9}
         autoFocus
         spellCheck={false}
-        placeholder='{ "paste": "your JSON here" }'
+        placeholder={t('{ "paste": "your JSON here" }')}
         onPaste={(event) => {
           const text = event.clipboardData.getData("text/plain");
           // Into an empty field: this is the whole document.

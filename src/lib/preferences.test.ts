@@ -12,6 +12,10 @@ describe("preferences", () => {
     expect(readPreferences(null, old)).toMatchObject({ indent: "tab", remember: false });
     expect(readPreferences('{"wrap":true}', old)).toMatchObject({ indent: "2", remember: true, wrap: true });
   });
+  it("wraps long lines on a narrow screen, unless somebody chose otherwise", () => {
+    expect(readPreferences(null, nothing, true).wrap).toBe(true);
+    expect(readPreferences('{"wrap":false}', nothing, true).wrap).toBe(false);
+  });
   it("ignores what makes no sense", () => {
     expect(readPreferences("{oops", nothing)).toEqual(readPreferences(null, nothing));
     expect(readPreferences('{"indent":"min","wrap":"yes","cuts":[0.9,0.1]}', nothing)).toEqual(readPreferences(null, nothing));

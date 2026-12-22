@@ -95,6 +95,12 @@ const none: readonly Item[] = [];
 /** Fixed texts of the app may come in English: they are looked up here. */
 const said = (text: ReactNode): ReactNode => (typeof text === "string" ? t(text) : text);
 
+/** On a phone a longer button goes below the text, so that the text keeps its room. */
+const isWide = ({ action }: Item): boolean => {
+  const label = action && said(action.label);
+  return Boolean(action) && (typeof label !== "string" || label.length > 9);
+};
+
 /** The window in front, if one is open. What lies outside it is covered and cannot be clicked. */
 const inFront = (): HTMLElement | null => document.activeElement?.closest<HTMLElement>("dialog:modal") ?? [...document.querySelectorAll<HTMLElement>("dialog:modal")].at(-1) ?? null;
 
@@ -144,6 +150,7 @@ export function Toasts() {
           key={item.id}
           className="k-toast"
           data-tone={item.tone}
+          data-wide={isWide(item) || undefined}
           role={item.tone === "bad" ? "alert" : "status"}
           onPointerEnter={() => clearTimeout(timers.get(item.id))}
           onPointerLeave={() => plan(item)}

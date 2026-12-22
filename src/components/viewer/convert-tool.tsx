@@ -99,7 +99,7 @@ export function ConvertTool({ conversion, converted, onChange, opening }: { conv
     ) : to === "types" ? (
       <label className="pick">
         <span>Root name</span>
-        <input className="field data" value={writing.rootName} spellCheck={false} autoComplete="off" autoCapitalize="off" maxLength={60} onChange={(event) => write({ rootName: event.target.value.replace(/\W/g, "") })} />
+        <input className="field data" translate="no" value={writing.rootName} spellCheck={false} autoComplete="off" autoCapitalize="off" maxLength={60} onChange={(event) => write({ rootName: event.target.value.replace(/\W/g, "") })} />
       </label>
     ) : null;
 

@@ -1,3 +1,10 @@
+/* The size of a lens is worked out once, in shares of its map. Everything on the lens is measured with it. */
+@property --d {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 340px;
+}
+
 /* A lens over a map. Its place is given as shares of the map, its size as --d. */
 .lens {
   position: absolute;
@@ -9,7 +16,7 @@
   translate: calc(var(--x) * 100cqw - 50%) calc(var(--y) * 100cqh - 50%);
   border-radius: 50%;
   pointer-events: none;
-  will-change: translate;
+  container: lens / inline-size;
 }
 .lens:focus-visible {
   outline: 4px solid var(--accent);
@@ -71,6 +78,20 @@
   line-height: 1.4;
   white-space: pre;
 }
+/* On a small lens an object goes without its brackets, and its letters are larger for it. */
+.lens-code.brief {
+  display: none;
+  font-size: calc(var(--d) * 0.047);
+  line-height: 1.38;
+}
+@container lens (max-width: 299px) {
+  .lens-code.brief {
+    display: block;
+  }
+  .lens-code.brief + .lens-code {
+    display: none;
+  }
+}
 .lens-value {
   font-weight: 600;
   line-height: 1.35;
@@ -85,8 +106,8 @@
 }
 .lens-code.torn {
   width: calc(var(--d) * 0.82);
-  font-size: calc(var(--d) * 0.0385);
-  line-height: 2.1;
+  font-size: max(calc(var(--d) * 0.0425), 12.5px);
+  line-height: 2;
 }
 .lens-code.torn > div {
   display: flex;
@@ -95,7 +116,7 @@
 }
 .lens-code.torn i {
   flex: none;
-  width: 5ch;
+  min-width: 5ch;
   color: var(--ink-2);
   font-style: normal;
   text-align: end;

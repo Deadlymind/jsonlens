@@ -5,6 +5,7 @@ import type { Around } from "@/lib/json/paint";
 import { toDotPath } from "@/lib/json/paths";
 import { ARRAY } from "@/lib/json/scan";
 import type { Peek } from "@/lib/json/session";
+import type { Line } from "@/lib/json/write";
 import { wrapLines } from "@/lib/json/wrap";
 import { rtl } from "@/i18n";
 import { factsLabel, holdsLabel, kindLabel, numberLabel, pathLabel, placeLabel, shareLabel, sizeLabel } from "@/lib/words";
@@ -18,8 +19,9 @@ const short = (text: string) => (text.length <= LETTERS ? text : `…${text.slic
 export const nameOfSeen = ({ path, from, to }: Peek) => (to ? `${toDotPath(path)}[${numberLabel(from)}–${numberLabel(to - 1)}]` : pathLabel(path));
 export const factsOfSeen = ({ kind, count, bytes, share, from, to }: Peek) => factsLabel([to ? holdsLabel(ARRAY, to - from) : kind <= ARRAY ? holdsLabel(kind, count) : kindLabel(kind), sizeLabel(bytes), shareLabel(share)]);
 
-/** Letters and lines that fit into the glass at the size for a whole object. */
+/** Letters and lines that fit into the glass at the size for a whole object, and on a small lens. */
 const GLASS = { width: 26, lines: 8 };
+const SMALL = { width: 24, lines: 7 };
 /** Letter sizes for a single value, as shares of the lens: a magnifying glass shows small things large. */
 const SIZES = [0.15, 0.115, 0.09, 0.07, 0.055, 0.047, 0.041];
 
@@ -30,6 +32,21 @@ function magnify(text: string): { text: string; size: number } {
     if (shown !== null && (!shown.endsWith("…") || size === SIZES.at(-1))) return { text: shown, size };
   }
   return { text, size: 0.041 };
+}
+
+const isBracket = ({ tokens }: Line) => tokens.length === 1 && /^[[\]{}]$/.test(tokens[0].text);
+const further = (lines: readonly Line[], by: number) => lines.map((line) => ({ ...line, indent: Math.max(0, line.indent - by) }));
+
+/** What is between the outer brackets. */
+function within(lines: readonly Line[]): readonly Line[] {
+  if (lines.length < 3 || !isBracket(lines[0])) return lines;
+  return further(lines.slice(1, isBracket(lines[lines.length - 1]) ? -1 : undefined), 2);
+}
+
+/** The lines without the spaces that all of them begin with. */
+function unindented({ lines, column, ...rest }: Around): Around {
+  const common = Math.min(...lines.filter(({ tokens }) => tokens.length).map(({ indent }) => indent), column);
+  return { ...rest, lines: further(lines, common), column: column - common };
 }
 
 function Glass({ seen }: { seen: Seen }) {
@@ -45,14 +62,21 @@ function Glass({ seen }: { seen: Seen }) {
         </pre>
       );
     }
-    const wrapped = wrapLines(lines, GLASS.width, GLASS.lines);
+    const whole = wrapLines(lines, GLASS.width, GLASS.lines);
+    const brief = wrapLines(within(lines), SMALL.width, SMALL.lines);
+    // The style sheet shows the one that suits the size of the lens.
     return (
-      <pre className="lens-code">
-        <CodeLines lines={wrapped.lines} cut={wrapped.cut || seen.peek.cut} />
-      </pre>
+      <>
+        <pre className="lens-code brief">
+          <CodeLines lines={brief.lines} cut={brief.cut || seen.peek.cut} />
+        </pre>
+        <pre className="lens-code">
+          <CodeLines lines={whole.lines} cut={whole.cut || seen.peek.cut} />
+        </pre>
+      </>
     );
   }
-  const { around } = seen;
+  const around = unindented(seen.around);
   return (
     <pre className="lens-code torn">
       {around.lines.map((line, k) => (

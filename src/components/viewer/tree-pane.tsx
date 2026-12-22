@@ -10,7 +10,7 @@ import type { Finding } from "@/lib/document";
 import { ARRAY, OBJECT, TEXT } from "@/lib/json/scan";
 import type { TreeRow } from "@/lib/json/tree-rows";
 import { useDocument } from "@/lib/use-document";
-import { countLabel, numberLabel, pathLabel } from "@/lib/words";
+import { countLabel, numberLabel, pathLabel, timeLabel } from "@/lib/words";
 import { addValue, changeValue, copyValue, moveValue, removeValue, renameValue, typeOver } from "./actions";
 import { stampOf, useAnswer, useDesk } from "./desk";
 import { Matches } from "./matches";
@@ -204,7 +204,11 @@ export function TreePane({ only, onOnly }: { only: PaneName | null; onOnly: (nam
         )
       }
       tools={
-        matches ? null : (
+        matches ? (
+          <span className="matches-time" data-user-content="">
+            {timeLabel(result.time)}
+          </span>
+        ) : (
           <>
             <button type="button" className="icon-btn" aria-label="Add a value" title="Add a value" disabled={!selection} onClick={() => addValue(desk)}>
               <Plus size={18} aria-hidden="true" />

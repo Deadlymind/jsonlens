@@ -1,6 +1,6 @@
 "use client";
 import { X } from "lucide-react";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { t } from "@/i18n";
 import { cutTokens, intoSight } from "@/lib/json/apart";
 import type { DiffRow } from "@/lib/json/diff";
@@ -101,8 +101,14 @@ function WholeSide({ shown, kind, side, from, to }: { shown: Excerpt | null; kin
 /** Both sides of the chosen row, from the first to the last letter. */
 export function WholeRow({ whole, kind, onClose }: { whole: Whole; kind: Kind; onClose: () => void }) {
   const { left, right, part } = whole;
+  const box = useRef<HTMLDivElement>(null);
+  // In a long text the difference may be far down.
+  useLayoutEffect(() => {
+    const mark = box.current?.querySelector("mark");
+    if (box.current && mark) box.current.scrollTop += mark.getBoundingClientRect().top - box.current.getBoundingClientRect().top - box.current.clientHeight / 3;
+  }, [whole]);
   return (
-    <div className="whole" role="group" tabIndex={0} aria-label={t("The whole value")} data-user-content="" translate="no">
+    <div ref={box} className="whole" role="group" tabIndex={0} aria-label={t("The whole value")} data-user-content="" translate="no">
       <WholeSide shown={left} kind={kind} side="left" from={part?.from} to={part?.left} />
       <WholeSide shown={right} kind={kind} side="right" from={part?.from} to={part?.right} />
       <button type="button" className="icon-btn" aria-label={t("Close")} title={t("Close")} onClick={onClose}>

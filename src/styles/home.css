@@ -158,15 +158,16 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="
     gap: 16px;
     padding: 18px var(--side) 24px;
   }
+  /* One line for the title, so that the whole map with its lens is on the first screen. */
   .hero h1 {
     max-width: none;
-    font-size: clamp(38px, 10.8vw, 84px);
+    font-size: min(6.6vw, 72px);
   }
   html:not([lang="en"]) .hero h1 {
-    font-size: clamp(30px, 7.6vw, 62px);
+    font-size: clamp(30px, 5.4vw, 54px);
   }
   .hero-map {
-    height: 78.05vw;
+    height: min(78.05vw, max(440px, 100svh - var(--top) - 236px));
     max-height: none;
   }
   .on-wide {
@@ -176,7 +177,7 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="
     display: block;
   }
   .hero .lens {
-    --d: 40.25cqw;
+    --d: min(40.25cqw, 51.56cqh);
     --x: var(--middle-x);
     --y: var(--middle-y);
   }
@@ -212,6 +213,10 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="
   .hero h1 {
     order: 0;
     padding: 14px var(--side) 16px;
+    font-size: clamp(38px, 10.8vw, 69px);
+  }
+  html:not([lang="en"]) .hero h1 {
+    font-size: clamp(30px, 7.6vw, 48px);
   }
   .hero-map {
     order: 1;
@@ -358,6 +363,7 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="
   min-width: 150px;
 }
 .pane-table td .check {
+  white-space: nowrap;
   height: 46px;
   padding-inline: 11px;
 }

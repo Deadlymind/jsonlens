@@ -48,6 +48,7 @@ export function useGlide(element: RefObject<HTMLElement | null>): (to: Point, at
       state.to = to;
       if (atOnce || matchMedia("(prefers-reduced-motion: reduce)").matches) {
         cancelAnimationFrame(state.frame);
+        target.style.willChange = "";
         Object.assign(state, { x: to.x, y: to.y, frame: 0 });
         put(to.x, to.y);
         return;
@@ -62,6 +63,8 @@ export function useGlide(element: RefObject<HTMLElement | null>): (to: Point, at
         const there = Math.abs(state.to.x - state.x) + Math.abs(state.to.y - state.y) < 0.0004;
         if (there) Object.assign(state, { x: state.to.x, y: state.to.y });
         put(state.x, state.y);
+        // A layer of its own moves smoothly but blurs its letters, so it only has one on the way.
+        target.style.willChange = there ? "" : "translate";
         state.frame = there ? 0 : requestAnimationFrame(step);
         if (there) state.time = 0;
       };

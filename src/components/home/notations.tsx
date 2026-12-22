@@ -58,7 +58,7 @@ export function Notations() {
         <div className="pane-table">
           <h3>Table</h3>
           <div className="pane-scroll">
-            <table data-user-content="">
+            <table data-user-content="" translate="no">
               <thead>
                 <tr>
                   {columns.map((name) => (

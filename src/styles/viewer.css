@@ -725,7 +725,6 @@ button.row-toggle:hover {
   min-height: 32px;
 }
 .matches-time {
-  margin-inline-start: auto;
   color: var(--ink-2);
   font-size: 14px;
 }
@@ -801,7 +800,7 @@ button.row-toggle:hover {
   outline-offset: -2px;
 }
 .map-area .lens {
-  --d: clamp(250px, min(62cqw, 68cqh), 340px);
+  --d: clamp(264px, min(62cqw, 72cqh), 340px);
   --x: 0.5;
   --y: 0.5;
   transition: opacity 120ms;
@@ -814,14 +813,7 @@ button.row-toggle:hover {
     opacity: 0;
   }
 }
-/* Small lenses need larger letters, in the glass and on the rim. */
-.map-area .lens-code:not(.torn) {
-  font-size: calc(var(--d) * 0.0425);
-  line-height: 1.36;
-}
-.map-area .lens-code.torn {
-  font-size: calc(var(--d) * 0.041);
-}
+/* Small lenses need larger letters on the rim. */
 .map-area .lens-path {
   font-size: 15.5px;
 }
@@ -840,10 +832,13 @@ button.row-toggle:hover {
 }
 .pane > .legend {
   flex: none;
-  gap: 2px 13px;
+  gap: 2px 10px;
   min-height: 40px;
   padding: 7px var(--pad);
   font-size: 14px;
+}
+.pane > .legend li {
+  gap: 5px;
 }
 .pane > .legend .swatch {
   width: 13px;
@@ -1332,6 +1327,7 @@ button.row-toggle:hover {
 }
 /* Both sides of the chosen row in full, below the rows. */
 .whole {
+  position: relative;
   display: grid;
   flex: none;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
@@ -1381,6 +1377,19 @@ button.row-toggle:hover {
   max-width: none;
   place-content: center;
   pointer-events: none;
+}
+
+/* Fingers get higher rows in the table and in the comparison. Both tools count on these heights. */
+@media (pointer: coarse) {
+  .cell {
+    line-height: 43px;
+  }
+  .grid-column > input {
+    height: 44px;
+  }
+  .half {
+    line-height: 28px;
+  }
 }
 
 /* ---- convert ---- */
@@ -1812,7 +1821,7 @@ button.row-toggle:hover {
     font-size: 16px;
   }
   .map-area .lens {
-    --d: clamp(210px, min(72cqw, 60cqh), 310px);
+    --d: clamp(230px, min(74cqw, 60cqh), 310px);
   }
   .map-area .lens-path {
     font-size: 17px;
@@ -1835,9 +1844,6 @@ button.row-toggle:hover {
   }
   .grid-column > input {
     font-size: 16px;
-  }
-  .cell {
-    line-height: 43px;
   }
   .cell-field {
     font-size: 16px;
@@ -1887,9 +1893,6 @@ button.row-toggle:hover {
   .compare-swap {
     display: none;
   }
-  .half {
-    line-height: 28px;
-  }
   .whole {
     grid-template-columns: minmax(0, 1fr) 44px;
     max-height: 50%;
@@ -1912,23 +1915,23 @@ button.row-toggle:hover {
     grid-template-areas: "band" "pane" "views";
   }
   .convert-band {
+    display: grid;
     grid-area: band;
-    gap: 6px 4px;
-    justify-content: space-between;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 4px;
   }
   .convert > .pane,
   .convert > .pane + .pane {
     grid-area: pane;
     border: 0;
   }
-  .convert-way {
-    gap: 8px;
-  }
+  .convert-way > span,
   .convert-way > .choice {
     display: none;
   }
   .convert-way > select {
     display: block;
+    width: 100%;
     min-height: 44px;
     font-size: 16px;
   }

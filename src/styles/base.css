@@ -70,7 +70,7 @@
   --k-line: var(--line);
   --k-accent: var(--accent);
   --k-on-accent: var(--on-accent);
-  --k-radius: 3px;
+  --k-radius: 0px;
   --k-font: var(--body);
   --k-display: var(--body);
 }

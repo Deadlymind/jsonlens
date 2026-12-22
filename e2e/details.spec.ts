@@ -22,6 +22,7 @@ test("long texts are compared word by word, and can be read in full", async ({ p
   const whole = page.getByRole("group", { name: "The whole value" });
   await expect(whole).toContainText(long);
   await expect(whole.locator("mark")).toHaveText(["blue", "red"]);
+  await expect(whole.locator("mark").first()).toBeInViewport();
   await picture(page, "app-compare-whole");
   expect(await serious(page)).toEqual([]);
   await page.keyboard.press("n");
@@ -118,8 +119,13 @@ for (const [width, height] of [[1024, 768], [360, 740]] as const) {
       await start(page, address);
       await page.waitForTimeout(400);
       expect(await overflow(page), name).toEqual([]);
+      // Letters stand in the middle of their rows, whatever the pointer and the width of the window are.
+      expect(await page.locator(".cell, .rows .half").evaluateAll((all) => all.filter((one) => one.scrollHeight > one.clientHeight + 1).length), name).toBe(0);
       await shoot(page, `at-${width}-${name}`);
     }
+    // The lens is what this is about: it is on the first screen.
+    await start(page, "/");
+    await expect(page.locator(".hero .lens")).toBeInViewport({ ratio: 0.9 });
   });
 }
 

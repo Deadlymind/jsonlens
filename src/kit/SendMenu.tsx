@@ -6,6 +6,9 @@ import { useKitText } from "./i18n";
 import { currentApp, deliver } from "./save";
 
 const never = () => () => undefined;
+// Browsers without popovers would show the menu open on the page, so they go without it.
+const canOpen = () => "popover" in HTMLElement.prototype;
+const later = () => null;
 
 /**
  * A "Send to…" button with the apps that can take the next step with this file.
@@ -18,13 +21,9 @@ export function SendMenu({ like, make, className = "", disabled = false }: { lik
   const button = useRef<HTMLButtonElement>(null);
   // Which app this is only becomes known in the browser. Until then the button is there with an empty
   // menu, so the first markup and the first render agree.
-  const known = useSyncExternalStore(
-    never,
-    () => true,
-    () => false,
-  );
-  const takers = known ? takersOf(like, currentApp()) : [];
-  if (known && !takers.length) return null;
+  const works = useSyncExternalStore<boolean | null>(never, canOpen, later);
+  const takers = works ? takersOf(like, currentApp()) : [];
+  if (works !== null && !takers.length) return null;
 
   // Below the button when there is room, above it when there is not, and never outside the window.
   const place = () => {
