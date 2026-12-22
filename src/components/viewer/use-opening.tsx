@@ -10,7 +10,7 @@ import { takeOver } from "@/lib/handover";
 import { asJson, fromFile, fromText, type Incoming } from "@/lib/incoming";
 import { fromPointer } from "@/lib/json/paths";
 import { LARGE, WRECK, brokenFerry, csvSample, inLanguage, orderAfter, orderBefore, sampleName, samples, yamlSample } from "@/lib/samples";
-import { sizeLabel } from "@/lib/words";
+import { factsLabel, sizeLabel } from "@/lib/words";
 import { sayWithUndo } from "./actions";
 import type { Tool } from "./desk";
 import type { Drafts, KeptDocument, Works } from "./use-drafts";
@@ -18,6 +18,8 @@ import type { Checking, Comparison, Conversion, Named } from "./work";
 
 const LARGE_NAME = "event-log.json";
 const NOTHING: Named = { name: "", text: "" };
+
+const openedLabel = (...list: Named[]) => t("Opened {name} ({size})", { name: factsLabel(list.map(({ name }) => name)), size: sizeLabel(new Blob(list.map(({ text }) => text)).size) });
 
 const isSchema = ({ name, text }: Named) => /\.schema\.json$/i.test(name) || /^\s*\{[^{}]{0,400}"\$schema"\s*:\s*"[^"]*json-schema/.test(text);
 
@@ -84,37 +86,48 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
     }
     drafts.putAside();
     doc.load(text, { name, hint: hintOf(name), label: t("Open {name}", { name }), sample: isSample });
-    sayWithUndo(doc, t("Opened {name} ({size})", { name, size: sizeLabel(new Blob([text]).size) }));
+    sayWithUndo(doc, openedLabel({ name, text }));
   };
 
-  /** One text goes to the side that was asked for or is still free, two are a pair. */
-  const compareThese = ([first, second]: Named[], side?: "left" | "right" | null) => {
+  /** The other tools have texts of their own. When one of them makes room for another, the message has the way back to what was shown. */
+  const sayReplaced = (words: string, back: () => void) => toast.info(words, { id: "change", action: { label: t("Undo"), onClick: back } });
+
+  /** One text goes to the side that was asked for or is still free, two are a pair. `several`: there were even more, so it is worth saying which. */
+  const compareThese = ([first, second]: Named[], side?: "left" | "right" | null, several = false) => {
     const { left, right } = comparison;
+    const back = () => setComparison(comparison);
     if (second) {
       setComparison({ ...comparison, left: first, right: second });
+      if (several || (works.comparison && (left.text.trim() || right.text.trim()))) sayReplaced(openedLabel(first, second), back);
       return;
     }
     const to = side ?? (left.text.trim() ? "right" : "left");
     setComparison({ ...comparison, [to]: first });
-    if (left.text.trim() && right.text.trim())
-      toast.info(to === "left" ? t("{name} is the original now.", { name: first.name }) : t("{name} is the changed document now.", { name: first.name }), { id: "change", action: { label: t("Undo"), onClick: () => setComparison(comparison) } });
+    if (comparison[to].text.trim()) sayReplaced(to === "left" ? t("{name} is the original now.", { name: first.name }) : t("{name} is the changed document now.", { name: first.name }), back);
+  };
+
+  const setInput = (input: Named, way: Partial<Pick<Conversion, "from" | "to">> = {}) => {
+    setConversion({ ...conversion, ...way, input });
+    if (works.conversion?.input.text.trim()) sayReplaced(openedLabel(input), () => setConversion(conversion));
   };
 
   /** A text for converting. It never goes to the notation that it already has. */
   const convertThis = ({ name, text, notation }: Named & Pick<Incoming, "notation">, to = conversion.to) => {
     const other = notation === "json" ? "yaml" : "json";
-    setConversion({ ...conversion, input: { name, text }, from: notation, to: to === notation ? other : to });
+    setInput({ name, text }, { from: notation, to: to === notation ? other : to });
   };
 
-  const receive = async (list: Incoming[], side?: "left" | "right" | null) => {
+  const receive = async (list: Incoming[], side?: "left" | "right" | null, several = false) => {
     const [first] = list;
-    if (tool === "compare") compareThese(await Promise.all(list.map(asJson)), side);
+    if (tool === "compare") compareThese(await Promise.all(list.map(asJson)), side, several);
     else if (tool === "convert") {
       // A text that could be anything is what was chosen here.
       const plain = first.guessed && first.notation === "json" && !/^\s*[[{"]/.test(first.text);
       convertThis(plain ? { ...first, name: `${stem(first.name)}.${conversion.from}`, notation: conversion.from } : first);
-    } else if (tool === "schema" && first.notation === "json" && isSchema(first)) setChecking({ ...checking, schema: { name: first.name, text: first.text } });
-    else {
+    } else if (tool === "schema" && first.notation === "json" && isSchema(first)) {
+      setChecking({ ...checking, schema: { name: first.name, text: first.text } });
+      if (works.checking?.schema.text.trim()) sayReplaced(openedLabel(first), () => setChecking(checking));
+    } else {
       const read = await asJson(first);
       open(read);
       if (read.from === "json") return;
@@ -140,7 +153,7 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
     dropText: tool === "compare" ? t("Drop one or two files to compare them") : t("Drop the file to open it"),
     onFiles: (files, how) => {
       const side = how === "picked" ? asked.current : null;
-      void during(t("Reading {name}", { name: files[0].name }), async () => receive(await Promise.all(files.slice(0, 2).map(fromFile)), side));
+      void during(t("Reading {name}", { name: files[0].name }), async () => receive(await Promise.all(files.slice(0, 2).map(fromFile)), side, files.length > 2));
     },
   });
 
@@ -171,11 +184,13 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
   const large = (fresh: boolean) => during(t("Writing and reading 25 MB on this device"), () => doc.loadLarge(25, LARGE_NAME, t("Open {name}", { name: LARGE_NAME }), fresh));
 
   const sample = (id: string) => {
-    if (tool === "compare") setComparison({ ...comparison, ...sampleComparison() });
-    else if (tool === "convert") {
+    if (tool === "compare") {
+      const { left, right } = sampleComparison();
+      compareThese([left, right]);
+    } else if (tool === "convert") {
       const { from } = conversion;
       const [name, text] = from === "yaml" ? ["deployment.yaml", yamlSample] : from === "csv" ? ["users.csv", csvSample] : ["order.json", orderBefore()];
-      setConversion({ ...conversion, input: { name, text: inLanguage(text) } });
+      setInput({ name, text: inLanguage(text) });
     } else if (id === LARGE) {
       drafts.putAside();
       void large(false).then(() => sayWithUndo(doc, t("Generated a 25 MB sample on your device.")));
@@ -217,7 +232,7 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
     sample,
     bring: (side = "left") => {
       const here: Named = { name: doc.meta.name, text: doc.text };
-      if (tool === "compare") setComparison({ ...comparison, [side]: here });
+      if (tool === "compare") compareThese([here], side);
       else convertThis({ ...here, notation: "json" });
     },
     open: (what) => {
@@ -227,10 +242,10 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
     clear: () => {
       if (tool === "compare") {
         setComparison({ ...comparison, left: NOTHING, right: NOTHING });
-        toast.info(t("Both sides are empty now."), { id: "change", action: { label: t("Undo"), onClick: () => setComparison(comparison) } });
+        sayReplaced(t("Both sides are empty now."), () => setComparison(comparison));
       } else if (tool === "convert") {
         setConversion({ ...conversion, input: NOTHING });
-        toast.info(t("The input is empty now."), { id: "change", action: { label: t("Undo"), onClick: () => setConversion(conversion) } });
+        sayReplaced(t("The input is empty now."), () => setConversion(conversion));
       } else {
         doc.load("", { name: "untitled.json", label: t("Clear") });
         drafts.forget();

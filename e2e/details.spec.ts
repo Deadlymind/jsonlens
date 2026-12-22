@@ -62,6 +62,29 @@ test("a text that is not JSON is read as what it is", async ({ page }) => {
   await expect(text(page)).toContainText("Stubborn Gull;48");
 });
 
+test("what a file replaces in the other tools comes back with Undo", async ({ page }) => {
+  const message = page.locator(".k-toast");
+  await start(page, `${VIEWER}?tab=diff`);
+  const sides = page.locator(".compare-sides");
+  // Of three files the first two are compared, and the message says which.
+  await open(page, file("spring.json", '{"seats": 48}'), file("summer.json", '{"seats": 52}'), file("autumn.json", '{"seats": 50}'));
+  await expect(message).toContainText("Opened spring.json, summer.json");
+  await open(page, file("north.json", '{"seats": 18}'), file("south.json", '{"seats": 20}'));
+  await expect(sides).toContainText("north.json");
+  await message.getByRole("button", { name: "Undo" }).click();
+  await expect(sides).toContainText("summer.json");
+  await expect(sides).toContainText('"seats": 52');
+
+  await start(page, `${VIEWER}?tab=convert`);
+  const output = page.getByRole("textbox", { name: "Output" });
+  await open(page, file("crew.json", CREW));
+  await expect(output).toContainText("ship: Second Try");
+  await open(page, file("boats.csv", "name;seats\nMaybe;18\n", "text/csv"));
+  await expect(output).toContainText("name: Maybe");
+  await message.getByRole("button", { name: "Undo" }).click();
+  await expect(output).toContainText("ship: Second Try");
+});
+
 test("the selected value can be changed from anywhere with the keyboard", async ({ page }) => {
   await start(page);
   await open(page, file("crew.json", CREW));

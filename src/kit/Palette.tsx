@@ -1,11 +1,12 @@
 "use client";
 import { Search } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { type KeyboardEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { languages } from "../app/language";
 import { t } from "../i18n";
 import { apps } from "./apps";
-import { keysOf, type Listed, runCommand, useCommandList } from "./commands";
+import { keysOf, type Listed, runCommand, useCommandList, useKeyList } from "./commands";
 import { useKitText } from "./i18n";
 import { isApple, printed } from "./keys";
 import { Sheet, showPanel } from "./panels";
@@ -31,14 +32,23 @@ export function Keys({ combination }: { combination: string }) {
   );
 }
 
+/** The keys that open the palette in this app. */
+export const usePaletteKey = (): string => keysOf(useKeyList().find((command) => command.id === "kit-palette") ?? { keys: "mod+k" })[0];
+const spoken = (combination: string, mod: string) =>
+  combination
+    .split("+")
+    .map((part) => (part === "mod" ? mod : part[0].toUpperCase() + part.slice(1)))
+    .join("+");
+
 /** A button that opens the command palette and shows its keys. Goes in the app's header or toolbar. */
 export function PaletteButton({ className = "", label }: { className?: string; label?: string }) {
   const k = useKitText();
+  const keys = usePaletteKey();
   return (
-    <button type="button" data-kit="" data-user-content="" className={`k-palette-button ${className}`} onClick={() => showPanel("palette")} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+    <button type="button" data-kit="" data-user-content="" className={`k-palette-button ${className}`} onClick={() => showPanel("palette")} aria-haspopup="dialog" aria-keyshortcuts={`${spoken(keys, "Control")} ${spoken(keys, "Meta")}`}>
       <Search size={16} aria-hidden="true" />
       <span>{label ?? k("Search or run a command")}</span>
-      <Keys combination="mod+k" />
+      <Keys combination={keys} />
     </button>
   );
 }
@@ -53,12 +63,13 @@ function Contents({ pages }: { pages: readonly Page[] }) {
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+  const router = useRouter();
   const go = (href: string) => () => {
     location.href = href;
   };
   const rows: Row[] = [
     ...commands.flatMap(({ onlyKeys, run, ...command }: Listed) => (onlyKeys || !run ? [] : [{ id: command.id, title: t(command.title), group: command.group ? t(command.group) : k("Do"), keys: keysOf(command)[0], also: `${command.also ?? ""} ${command.title}`, run: () => runCommand(command.id) }])),
-    ...pages.map((page) => ({ id: `page-${page.href}`, title: t(page.title), group: k("Go to"), also: page.title, run: go(page.href) })),
+    ...pages.map((page) => ({ id: `page-${page.href}`, title: t(page.title), group: k("Go to"), also: page.title, run: () => router.push(page.href) })),
     { id: "k-theme", title: resolvedTheme === "dark" ? k("Switch to light colours") : k("Switch to dark colours"), group: k("Settings"), also: "theme dark light mode", run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark") },
     { id: "k-keys", title: k("Keyboard shortcuts"), group: k("Settings"), keys: "?", also: "keys help", run: () => showPanel("keys") },
     { id: "k-apps", title: k("All Loadout apps"), group: k("Settings"), run: () => showPanel("apps") },

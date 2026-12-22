@@ -138,5 +138,9 @@
   "Show the other one": "Mostrar la otra",
   "This is the version from the other tab.": "Esta es la versión de la otra pestaña.",
   "Switch back": "Volver",
-  "Put it on a product": "Ponerlo en un producto"
+  "Put it on a product": "Ponerlo en un producto",
+  "Not every file could be opened.": "No se pudieron abrir todos los archivos.",
+  "Left out: {names}": "Omitidos: {names}",
+  "Only {name} was opened.": "Solo se abrió {name}.",
+  "This app takes one file at a time.": "Esta aplicación abre un archivo a la vez."
 }

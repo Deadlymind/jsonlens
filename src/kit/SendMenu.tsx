@@ -13,8 +13,9 @@ const later = () => null;
 /**
  * A "Send to…" button with the apps that can take the next step with this file.
  * `like` says what will be sent; `make` makes it once an app has been chosen.
+ * `iconSize` fits the icon to the app's own ones; 0 leaves it out.
  */
-export function SendMenu({ like, make, className = "", disabled = false }: { like: { name: string; type: string }; make: () => File[] | Promise<File[]>; className?: string; disabled?: boolean }) {
+export function SendMenu({ like, make, className = "", disabled = false, iconSize = 16 }: { like: { name: string; type: string }; make: () => File[] | Promise<File[]>; className?: string; disabled?: boolean; iconSize?: number }) {
   const k = useKitText();
   const id = useId();
   const menu = useRef<HTMLDivElement>(null);
@@ -38,7 +39,7 @@ export function SendMenu({ like, make, className = "", disabled = false }: { lik
   return (
     <>
       <button ref={button} type="button" data-kit="" data-user-content="" className={className} popoverTarget={id} disabled={disabled}>
-        <Send size={16} aria-hidden="true" />
+        {iconSize ? <Send size={iconSize} aria-hidden="true" /> : null}
         {k("Send to…")}
       </button>
       <div ref={menu} id={id} popover="auto" data-kit="" data-user-content="" className="k-menu" onToggle={(event) => (event.newState === "open" ? place() : undefined)}>
