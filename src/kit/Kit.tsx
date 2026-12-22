@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { appOf } from "./apps";
 import { useCommandKeys, useCommands } from "./commands";
+import { repeatEarly } from "./early";
 import { useKitLanguage } from "./i18n";
 import { isWriting } from "./keys";
 import { Launcher } from "./Launcher";
@@ -35,6 +36,8 @@ export function Kit({ app, pages, paletteKey = "mod+k" }: { app: string; pages: 
   // Tests wait for this mark: from now on the page reacts.
   useEffect(() => {
     document.documentElement.dataset.loadout = "ready";
+    // After the other parts of the page have set themselves up, too.
+    queueMicrotask(repeatEarly);
   }, []);
 
   // "/" jumps to the search field of the page, when it has one.

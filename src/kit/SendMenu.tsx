@@ -1,7 +1,7 @@
 "use client";
 import { Send } from "lucide-react";
 import { useId, useRef, useSyncExternalStore } from "react";
-import { takersOf } from "./apps";
+import { answers, takersOf } from "./apps";
 import { useKitText } from "./i18n";
 import { currentApp, deliver } from "./save";
 
@@ -13,9 +13,9 @@ const later = () => null;
 /**
  * A "Send to…" button with the apps that can take the next step with this file.
  * `like` says what will be sent; `make` makes it once an app has been chosen.
- * `iconSize` fits the icon to the app's own ones; 0 leaves it out.
+ * `iconSize` fits the icon to the app's own ones; 0 leaves it out. `iconOnly` leaves out the words where there is no room.
  */
-export function SendMenu({ like, make, className = "", disabled = false, iconSize = 16 }: { like: { name: string; type: string }; make: () => File[] | Promise<File[]>; className?: string; disabled?: boolean; iconSize?: number }) {
+export function SendMenu({ like, make, className = "", disabled = false, iconSize = 16, iconOnly = false }: { like: { name: string; type: string }; make: () => File[] | Promise<File[]>; className?: string; disabled?: boolean; iconSize?: number; iconOnly?: boolean }) {
   const k = useKitText();
   const id = useId();
   const menu = useRef<HTMLDivElement>(null);
@@ -23,7 +23,7 @@ export function SendMenu({ like, make, className = "", disabled = false, iconSiz
   // Which app this is only becomes known in the browser. Until then the button is there with an empty
   // menu, so the first markup and the first render agree.
   const works = useSyncExternalStore<boolean | null>(never, canOpen, later);
-  const takers = works ? takersOf(like, currentApp()) : [];
+  const takers = works ? takersOf(like, currentApp()).filter(({ app }) => answers(app, location.hostname)) : [];
   if (works !== null && !takers.length) return null;
 
   // Below the button when there is room, above it when there is not, and never outside the window.
@@ -34,15 +34,19 @@ export function SendMenu({ like, make, className = "", disabled = false, iconSiz
     const { offsetWidth: width, offsetHeight: height } = sheet;
     const below = box.bottom + 8 + height <= window.innerHeight;
     sheet.style.top = `${Math.max(8, below ? box.bottom + 8 : box.top - 8 - height)}px`;
+    sheet.style.visibility = "";
     sheet.style.left = `${Math.min(Math.max(8, box.right - width), window.innerWidth - width - 8)}px`;
   };
   return (
     <>
-      <button ref={button} type="button" data-kit="" data-user-content="" className={className} popoverTarget={id} disabled={disabled}>
+      <button ref={button} type="button" data-kit="" data-user-content="" className={className} popoverTarget={id} disabled={disabled} {...(iconOnly ? { "aria-label": k("Send to…"), title: k("Send to…") } : {})}>
         {iconSize ? <Send size={iconSize} aria-hidden="true" /> : null}
-        {k("Send to…")}
+        {iconOnly ? null : k("Send to…")}
       </button>
-      <div ref={menu} id={id} popover="auto" data-kit="" data-user-content="" className="k-menu" onToggle={(event) => (event.newState === "open" ? place() : undefined)}>
+      <div ref={menu} id={id} popover="auto" data-kit="" data-user-content="" className="k-menu" onBeforeToggle={(event) => {
+          // Its size is only known once it is open: until it has its place, nobody sees it.
+          if (event.newState === "open") event.currentTarget.style.visibility = "hidden";
+        }} onToggle={(event) => (event.newState === "open" ? place() : undefined)}>
         <p>{k("Opens in a new tab with your file. Nothing is uploaded.")}</p>
         {takers.map(({ app, does }) => (
           <button
