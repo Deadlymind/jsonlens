@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { breakLines, LETTER, LINE } from "./labels";
-import { scan } from "./scan";
+import { NUMBER, scan } from "./scan";
 import { layoutMap, wholePlace } from "./treemap";
 
 describe("breaking a text into lines", () => {
@@ -29,6 +29,32 @@ describe("breaking a text into lines", () => {
 });
 
 describe("words in blocks", () => {
+  it("writes nothing where the first block inside begins", () => {
+    const doc = scan(JSON.stringify({ depths: Array.from({ length: 12 }, (_, k) => Array.from({ length: 18 }, (_, n) => (k * n) % 57)) }));
+    let bare = 0;
+    for (const [width, height] of [[200, 170], [230, 210], [300, 200], [520, 300]])
+      for (const { open, head, name, text } of layoutMap(doc, wholePlace(doc), width, height).blocks) {
+        if (!open || head) continue;
+        bare++;
+        expect(name + text).toBe("");
+      }
+    expect(bare).toBeGreaterThan(10);
+  });
+  it("writes out a list of short values as a whole or not at all", () => {
+    const doc = scan(JSON.stringify({ deep: Array.from({ length: 10 }, (_, k) => Array.from({ length: 18 }, (_, n) => (k + n) % 3 ? 7 * n : 100000 + n)) }));
+    let lists = 0;
+    for (const [width, height] of [[420, 300], [640, 480], [900, 700], [1500, 900]]) {
+      const { blocks } = layoutMap(doc, wholePlace(doc), width, height);
+      const texts = new Map<number, string[]>();
+      for (const { up, kind, text } of blocks) if (kind === NUMBER) texts.set(up, [...(texts.get(up) ?? []), text]);
+      for (const items of texts.values()) {
+        const share = items.filter(Boolean).length / items.length;
+        expect(share === 0 || share >= 0.8, `${share}`).toBe(true);
+        lists++;
+      }
+    }
+    expect(lists).toBeGreaterThan(20);
+  });
   it("never shows a part of a number, a word or a name", () => {
     const doc = scan(JSON.stringify(Array.from({ length: 60 }, (_, k) => ({ collected: k % 3 === 0, depth: 100 * k + 0.25, name: `Boat ${k}`, note: k % 2 ? "Reverses better than it goes forward." : null }))));
     for (const [width, height] of [[900, 500], [420, 640], [1600, 1000]]) {

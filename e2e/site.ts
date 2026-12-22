@@ -50,9 +50,18 @@ export function watch(page: Page): string[] {
   return problems;
 }
 
-/** Waits until fonts are in and the page has stopped moving things around. */
+/** False once a page with the kit never said that it reacts: an older kit, which does not set the mark. */
+let marks = true;
+
+/** Waits until the page reacts, its fonts are in and it has stopped moving things around. */
 export async function settle(page: Page, extra = 250): Promise<void> {
   await page.waitForLoadState("load");
+  if (marks && (await page.locator("[data-kit]").count())) {
+    marks = await page.waitForFunction(() => document.documentElement.dataset.loadout === "ready", undefined, { timeout: 5000 }).then(
+      () => true,
+      () => false,
+    );
+  }
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(extra);
 }

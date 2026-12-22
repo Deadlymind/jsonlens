@@ -149,7 +149,9 @@ export class DocumentLink {
     const { selection, chosen, summary, reading, version, finding } = this.doc.snapshot();
     if (reading || !summary) return;
     if (this.seen < 0) this.tellPart();
-    if (selection && (chosen.count !== this.seen ? chosen.by !== "text" : this.missed)) this.goTo(selection.start, selection.from);
+    // A document that arrives broken opens at the place where it is broken.
+    const fault = chosen.by === "load" && selection?.node === 0 ? summary.faults[0]?.offset : undefined;
+    if (selection && (chosen.count !== this.seen ? chosen.by !== "text" : this.missed)) this.goTo(fault ?? selection.start, fault ?? selection.from);
     this.seen = chosen.count;
     const { from } = this.part;
     const next: Partial<Marks> = {};

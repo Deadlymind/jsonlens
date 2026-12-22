@@ -50,7 +50,8 @@ function folding(search: Search): Extension {
     let range = ranges.get(at);
     if (range === undefined) {
       const line = doc.lineAt(at);
-      range = line.length > 2000 ? null : search(line, doc.iterLines(line.number + 1, Math.min(doc.lines, line.number + MOST_LINES) + 1));
+      // Nothing follows the last line, and asking for what does would throw.
+      range = line.length > 2000 || line.number === doc.lines ? null : search(line, doc.iterLines(line.number + 1, Math.min(doc.lines, line.number + MOST_LINES) + 1));
       ranges.set(at, range);
     }
     return range;

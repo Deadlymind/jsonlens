@@ -25,7 +25,8 @@ const sections = [
   {
     title: "What stays in this browser",
     body: [
-      "So that nothing is lost when you close the tab, this browser keeps the document you are working on, up to 30 MB, together with your language, your theme and a few preferences of the viewer. \"Remember my work\" in the viewer switches the document off.",
+      "So that nothing is lost when you close the tab, this browser keeps the document you are working on and the one before it, each up to 30 MB, and what you put into Compare, Convert and Schema. If you work in two tabs, it keeps both versions.",
+      "\"Remember my work\" in the viewer switches this off and deletes what was kept. Your language, your theme and a few preferences of the viewer are kept as well.",
     ],
     clear: true,
   },

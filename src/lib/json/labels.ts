@@ -86,6 +86,22 @@ function beginning(doc: DocIndex, node: number, room: number): string {
   return doc.text.slice(from, from + room).replace(/\\[nrt]/g, " ").replace(/\\+$/, "");
 }
 
+/** In a list of short values either (nearly) all of them are written out or none: a few scattered ones look like a mistake. */
+function calmLists(doc: DocIndex, blocks: Block[]): void {
+  const lists = new Map<number, Block[]>();
+  for (const block of blocks) {
+    const list = doc.parent[block.node];
+    if (block.kind <= ARRAY || block.kind > NULL || list < 0 || doc.kind[list] !== ARRAY || doc.end[block.node] - doc.start[block.node] > 14) continue;
+    const others = lists.get(block.up);
+    if (others) others.push(block);
+    else lists.set(block.up, [block]);
+  }
+  for (const items of lists.values()) {
+    if (items.length < 4 || items.filter(({ text }) => text).length >= items.length * 0.8) continue;
+    for (const item of items) item.text = "";
+  }
+}
+
 /** Write names and values into the blocks that have room for them. `sx` and `sy` tell how far the sheet is stretched. */
 export function nameBlocks(doc: DocIndex, blocks: Block[], sx = 1, sy = 1): void {
   for (const block of blocks) {
@@ -95,6 +111,8 @@ export function nameBlocks(doc: DocIndex, blocks: Block[], sx = 1, sy = 1): void
     const w = block.w * sx;
     const h = block.h * sy;
     if (w < LETTER + MARGIN || h < LINE - 1) continue;
+    // Without a strip for the name the first block inside begins right here, and has something to say itself.
+    if (block.open && block.head * sy < LINE - 1) continue;
     const letters = Math.floor((w - MARGIN) / LETTER);
     const name = group ? `${block.from}–${block.to - 1}` : (nameOf(doc, block.node) ?? (block.kind <= ARRAY ? (titleOf(doc, block.node) ?? (doc.parent[block.node] < 0 ? "" : String(doc.order[block.node]))) : ""));
     if (block.kind <= ARRAY || group) {
@@ -109,4 +127,5 @@ export function nameBlocks(doc: DocIndex, blocks: Block[], sx = 1, sy = 1): void
     if (block.kind === TEXT) block.text = breakLines(beginning(doc, block.node, letters * lines + 8), letters, lines) ?? "";
     else if (doc.end[block.node] - doc.start[block.node] <= letters) block.text = doc.text.slice(doc.start[block.node], doc.end[block.node]);
   }
+  calmLists(doc, blocks);
 }

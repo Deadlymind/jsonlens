@@ -44,6 +44,26 @@ export type Carry =
   | { by: "path" }
   | { by: "nothing" };
 
+/** What a closed branch says about itself. A list of things is shorter by their names than by their brackets. */
+function inShort(doc: DocIndex, node: number, room = 120): string {
+  if (doc.kind[node] !== ARRAY) return preview(doc, node, room);
+  const names: string[] = [];
+  let plain = 0;
+  let length = 0;
+  let shown = 0;
+  const stop = node + doc.size[node];
+  for (let child = node + 1; child < stop && length < room && shown < 40; child += doc.size[child], shown++) {
+    if (doc.kind[child] > ARRAY) plain++;
+    const title = titleOf(doc, child);
+    if (title === null) continue;
+    names.push(title);
+    length += title.length + 2;
+  }
+  if (names.length && names.length === shown) return names.join(", ") + (shown < doc.count[node] ? ", …" : "");
+  // Brackets inside brackets say nothing that the number of items does not say.
+  return plain ? preview(doc, node, room) : "";
+}
+
 /** The visible rows of a document: which branches are open, and what that adds up to. */
 export class TreeRows {
   /** Visible values in reading order, so a row can be found by halving. */
@@ -238,7 +258,7 @@ export class TreeRows {
         open,
         count: doc.count[node],
         bytes: doc.bytes[node],
-        preview: open ? "" : preview(doc, node, 160),
+        preview: open ? "" : inShort(doc, node, 160),
         title: item ? titleOf(doc, node) : null,
         found: found(node),
       });

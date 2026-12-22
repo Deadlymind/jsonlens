@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { first } from "../home/sheets";
 import { layersOf, slicesOf } from "./layers";
-import { cutSheet, park } from "./sheet";
+import { beside, centreOf, cutSheet, park } from "./sheet";
 
 const areaOf = (areas: { w: number; h: number }[]) => areas.reduce((sum, { w, h }) => sum + w * h, 0);
 const corner = { w: 600, h: 424 };
@@ -31,6 +31,24 @@ describe("a sheet with a map on it", () => {
       }
     expect(park({ x: 900, y: 300 }, 169, 1440, 776, corner)).toEqual({ x: 900, y: 300 });
     expect(park({ x: 3, y: 300 }, 100, 180, 900)).toEqual({ x: 90, y: 300 });
+  });
+});
+
+describe("the lens at rest", () => {
+  const over = (at: { x: number; y: number }, block: { x: number; y: number; w: number; h: number }, radius: number) =>
+    radius - Math.hypot(at.x - Math.min(Math.max(at.x, block.x), block.x + block.w), at.y - Math.min(Math.max(at.y, block.y), block.y + block.h));
+  it("lies beside a small block and does not hide it", () => {
+    for (let x = 0; x < 600; x += 45)
+      for (let y = 0; y < 460; y += 41) {
+        const block = { x, y, w: 40, h: 30 };
+        const at = beside(block, 120, 640, 500);
+        expect(at.x >= 120 && at.x <= 520 && at.y >= 120 && at.y <= 380, `${x} ${y}`).toBe(true);
+        expect(over(at, block, 120), `${x} ${y}`).toBeLessThanOrEqual(0);
+      }
+  });
+  it("lies inside of a large one", () => {
+    const block = { x: 20, y: 20, w: 400, h: 380 };
+    expect(beside(block, 120, 640, 500)).toEqual(centreOf(block));
   });
 });
 

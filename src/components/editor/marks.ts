@@ -66,7 +66,8 @@ function decorate(view: EditorView): DecorationSet {
           at = line.to + 1;
         }
     }
-    for (const [a, b] of found) if (b > from && a < to) mark(foundText, Math.max(a, from), Math.min(b, to));
+    // Of a branch with many lines only the first one is marked: lines under all of them would say nothing.
+    for (const [a, b] of found) if (b > from && a < to) mark(foundText, Math.max(a, from), Math.min(b, to, doc.lineAt(a).to));
   }
   for (const at of faults) {
     const line = doc.lineAt(at);

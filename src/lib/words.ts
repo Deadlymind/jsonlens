@@ -173,7 +173,7 @@ export function sayFault(fault: Fault): string {
   const vars = { wanted: fault.wanted ?? "", count: numberLabel(fault.count ?? 0), has: numberLabel(fault.has ?? 0), name: fault.name ?? "", other: fault.other ?? "" };
   switch (fault.rule) {
     case "type":
-      return t("Should be {expected}, but is {actual}", { expected: listOr((fault.expected ?? []).map(typeLabel)), actual: fault.actual ? typeLabel(fault.actual) : "" });
+      return t("Expected: {expected}. Found: {actual}.", { expected: listOr((fault.expected ?? []).map(typeLabel)), actual: fault.actual ? typeLabel(fault.actual) : "" });
     case "enum":
       return t("Must be one of: {wanted}", vars);
     case "const":

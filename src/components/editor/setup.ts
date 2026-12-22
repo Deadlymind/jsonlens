@@ -179,5 +179,6 @@ export const mannerOf = ({ label, notation, wrap, unit, hint, readOnly = false }
   wrap ? EditorView.lineWrapping : [],
   hint ? placeholder(hint) : [],
   EditorState.readOnly.of(readOnly),
-  EditorView.contentAttributes.of({ "aria-label": label, ...(readOnly ? { "aria-readonly": "true", inputmode: "none" } : null) }),
+  // The tab stop is written out, so that every checker and screen reader knows that the text can be reached.
+  EditorView.contentAttributes.of({ "aria-label": label, tabindex: "0", ...(readOnly ? { "aria-readonly": "true", inputmode: "none" } : null) }),
 ];

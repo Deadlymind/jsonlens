@@ -12,7 +12,7 @@ import { sayTrouble } from "@/lib/words";
 import type { Opening } from "./use-opening";
 import type { Converted } from "./use-conversion";
 import { Views } from "./views";
-import { ENDINGS, FORMAT_NAMES, stem, type Conversion, type Target } from "./work";
+import { FORMAT_NAMES, outputName, type Conversion, type Target } from "./work";
 
 const CodeField = dynamic(() => import("@/components/editor/code-field"), { ssr: false, loading: () => <div className="code-host" /> });
 
@@ -57,15 +57,25 @@ function Pick<T extends string>({ label, value, options, onChange }: { label: st
   );
 }
 
-/** One of a few notations, as neighbouring blocks. */
-function Notations<T extends string>({ label, value, list, names, off, onChange }: { label: string; value: T; list: readonly T[]; names: Record<T, string>; off?: string; onChange: (value: T) => void }) {
+/** One of a few notations: neighbouring blocks, or on a phone the list of the phone. */
+function Notations<T extends string>({ word, label, value, list, names, onChange }: { word: string; label: string; value: T; list: readonly T[]; names: Record<T, string>; onChange: (value: T) => void }) {
   return (
-    <div className="choice" role="group" aria-label={label} translate="no">
-      {list.map((one) => (
-        <button key={one} type="button" aria-pressed={value === one} disabled={one === off} onClick={() => onChange(one)}>
-          {names[one]}
-        </button>
-      ))}
+    <div className="convert-way">
+      <span aria-hidden="true">{word}</span>
+      <div className="choice" role="group" aria-label={label} translate="no">
+        {list.map((one) => (
+          <button key={one} type="button" aria-pressed={value === one} onClick={() => onChange(one)}>
+            {names[one]}
+          </button>
+        ))}
+      </div>
+      <select className="field" aria-label={label} translate="no" value={value} onChange={(event) => onChange(event.target.value as T)}>
+        {list.map((one) => (
+          <option key={one} value={one}>
+            {names[one]}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -80,7 +90,7 @@ export function ConvertTool({ conversion, converted, onChange, opening }: { conv
   const { output, trouble, fault, busy } = converted;
   const read = (change: Partial<Conversion["reading"]>) => onChange({ ...conversion, reading: { ...reading, ...change } });
   const write = (change: Partial<Conversion["writing"]>) => onChange({ ...conversion, writing: { ...writing, ...change } });
-  const name = `${stem(input.name) || "converted"}.${ENDINGS[to]}`;
+  const name = outputName(conversion);
   const spaced: readonly Indent[] = to === "json" ? ["2", "4", "tab", "fit", "min"] : ["2", "4"];
   const INDENT_NAMES: Record<Indent, string> = { "2": "2 spaces", "4": "4 spaces", tab: "Tabs", fit: "Short lists on one line", min: "Minified" };
 
@@ -106,10 +116,15 @@ export function ConvertTool({ conversion, converted, onChange, opening }: { conv
   return (
     <div className="panes convert" data-part={part}>
       <div className="band convert-band">
-        <div className="convert-way">
-          <span aria-hidden="true">From</span>
-          <Notations label="Input format" value={from} list={FROM} names={FROM_NAMES} onChange={(next) => onChange({ ...conversion, from: next, to: next === to ? (next === "json" ? "yaml" : "json") : to })} />
-        </div>
+        <Notations
+          word="From"
+          label="Input format"
+          value={from}
+          list={FROM}
+          names={FROM_NAMES}
+          // Nobody chooses an input to get the same thing back. For new spacing or another separator it can still be chosen.
+          onChange={(next) => onChange({ ...conversion, from: next, to: next === to ? (next === "json" ? "yaml" : "json") : to })}
+        />
         <button
           type="button"
           className="icon-btn"
@@ -123,10 +138,7 @@ export function ConvertTool({ conversion, converted, onChange, opening }: { conv
         >
           <ArrowLeftRight size={18} aria-hidden="true" />
         </button>
-        <div className="convert-way">
-          <span aria-hidden="true">To</span>
-          <Notations label="Output format" value={to} list={TO} names={FORMAT_NAMES} off={from} onChange={(next) => onChange({ ...conversion, to: next })} />
-        </div>
+        <Notations word="To" label="Output format" value={to} list={TO} names={FORMAT_NAMES} onChange={(next) => onChange({ ...conversion, to: next })} />
       </div>
 
       <section className="pane" data-part="input" aria-label="Input">

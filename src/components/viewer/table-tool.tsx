@@ -11,6 +11,7 @@ import type { TableCell, TableRow } from "@/lib/json/session";
 import { typedOver } from "@/lib/json/typed";
 import { attempt } from "@/lib/attempt";
 import { useDocument } from "@/lib/use-document";
+import { columnWidths } from "@/lib/widths";
 import { countLabel, numberLabel, pathLabel } from "@/lib/words";
 import { changeValue, removeValue, typeOver } from "./actions";
 import { stampOf, useAnswer, useDesk } from "./desk";
@@ -18,10 +19,10 @@ import type { TableData } from "./use-table";
 import { ValueItems } from "./value-menu";
 import type { TableView } from "./work";
 
-/** Widths in letters: enough for the name and for most of what is below it. */
-const NARROW = 9;
-const WIDE = 34;
-const LETTER = 7.9;
+/** Width of a letter in a cell, and what is around the words: space, and in the head the button for sorting. */
+const LETTER = 8.15;
+const AROUND = 23;
+const AROUND_NAME = 45;
 const LABEL = 62;
 const HEAD = 72;
 
@@ -125,15 +126,13 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
   const rowsInput = useMemo((): [{ from: number; to: number; columns: number[] }] => [{ from, to, columns: shown }], [from, to, shown]);
   const stamp = stampOf(state) && info ? info : null;
   const rows = useAnswer(doc.engine, stamp, "tableRows", rowsInput) ?? [];
-  const [sizes, setSizes] = useState<{ of: string; width: number[] } | null>(null);
-  if (info && rows.length && (sizes?.of !== `${place} ${shown.join()}`)) {
-    const width = shown.map((column, k) => {
-      const letters = Math.max(info.columns[column].key.length + 4, ...rows.slice(0, 60).map(({ cells }) => cells[k]?.text.length ?? 0));
-      return Math.round(Math.min(WIDE, Math.max(NARROW, letters + 2)) * LETTER);
-    });
-    setSizes({ of: `${place} ${shown.join()}`, width });
+  // The first rows decide how wide the columns are. They keep that width while somebody sorts and filters.
+  const [wants, setWants] = useState<{ of: string; list: number[] } | null>(null);
+  if (info && rows.length && wants?.of !== `${place} ${shown.join()}`) {
+    const list = shown.map((column, k) => Math.max((info.columns[column].key || "value").length * LETTER + AROUND_NAME, ...rows.slice(0, 60).map(({ cells }) => (cells[k]?.text.length ?? 0) * LETTER + AROUND)));
+    setWants({ of: `${place} ${shown.join()}`, list });
   }
-  const widths = sizes?.width.length === shown.length ? sizes.width : shown.map(() => 120);
+  const widths = wants?.list.length === shown.length ? columnWidths(wants.list, side.width - LABEL) : shown.map(() => 120);
   const starts: number[] = [];
   let total = LABEL;
   for (const width of widths) {

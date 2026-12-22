@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { readKey, removeKey, toast, useDraft, writeKey } from "@/kit";
 import type { JsonDocument } from "@/lib/document";
@@ -38,6 +38,8 @@ export interface Works {
 
 export interface Drafts {
   savedAt: number | null;
+  /** A change waits to be written. */
+  pending: boolean;
   /** Why nothing is kept right now, or null. */
   not: "off" | "refused" | "large" | null;
   /** The open document is somebody's own, and not a sample. */
@@ -59,19 +61,24 @@ export function useDrafts(doc: JsonDocument, works: Works, arrived: () => boolea
   /** The open document came from this browser: it is somebody's work even while nothing was changed. */
   const [restored, setRestored] = useState(false);
   const own = touched || restored;
+  /** Nothing of this browser has been opened yet. */
+  const untold = useRef(true);
 
   const worth = remember && touched && length > 0 && length <= MOST_KEPT;
   const kept = useMemo(() => (worth ? pack(doc, name, version) : null), [worth, doc, name, version]);
   const draft = useDraft<KeptDocument>(DRAFTS.document, kept, (saved) => {
     if (!remember || !saved.text) return;
-    if (arrived() || doc.snapshot().touched) {
+    // Called again when somebody asks for the version of another tab.
+    const again = !untold.current;
+    untold.current = false;
+    if (!again && (arrived() || doc.snapshot().touched)) {
       // An address or another app brought another document. This one stays within reach, also when the new one is changed.
       setEarlier(saved);
       writeKey(DRAFTS.earlier, saved).catch(() => undefined);
       return;
     }
     setRestored(true);
-    doc.load(saved.windows ? saved.text.replaceAll("\n", "\r\n") : saved.text, { name: saved.name, hint: saved.hint, label: saved.name, path: saved.path, fresh: true });
+    doc.load(saved.windows ? saved.text.replaceAll("\n", "\r\n") : saved.text, { name: saved.name, hint: saved.hint, label: saved.name, path: saved.path, fresh: !again });
   });
 
   const comparisonDraft = useDraft<Comparison>(DRAFTS.compare, remember && comparison && comparison.left.text.length + comparison.right.text.length <= MOST_KEPT ? comparison : null, setComparison);
@@ -112,6 +119,7 @@ export function useDrafts(doc: JsonDocument, works: Works, arrived: () => boolea
 
   return {
     savedAt: own ? savedAt : null,
+    pending: draft.pending,
     not: !remember ? "off" : refused ? "refused" : length > MOST_KEPT ? "large" : null,
     own,
     earlier,

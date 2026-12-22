@@ -151,6 +151,7 @@ function Tree() {
               top={((answer?.from ?? 0) + k) * height}
               height={height}
               chosen={selection?.node === row.node && answer?.version === selection.version}
+              whole={state.name || t("whole document")}
               editing={editing?.node === row.node && editing.version === answer?.version ? editing : null}
               onChoose={() => void choose(row)}
               onToggle={() => {

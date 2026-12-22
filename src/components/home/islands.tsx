@@ -90,7 +90,7 @@ export function Islands() {
     <section className="islands" aria-labelledby="islands-title">
       <div className="islands-words">
         <h2 id="islands-title">Changes stand out like islands</h2>
-        <p>Two versions of a timetable are compared value by value. Lines that stayed the same sink to thin strokes; the patch on the right turns one version into the other.</p>
+        <p>Two versions of a timetable are compared value by value. Lines that stayed the same sink to thin strokes; the JSON Patch turns one version into the other.</p>
         <fieldset>
           <legend>What happened since spring?</legend>
           {EVENTS.map(({ id, label }) => (

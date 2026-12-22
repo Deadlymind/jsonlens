@@ -18,10 +18,10 @@ export function FaultBar({ onMend }: { onMend: () => void }) {
       <p>
         <button type="button" className="plain" onClick={() => showText(fault.offset)}>
           {placeLabel(fault.line, fault.column)}
-        </button>{" "}
+        </button>
         <span>{say(fault.message)}</span>
-        {summary.faultCount > 1 ? <span className="fault-more"> {countLabel(summary.faultCount - 1, "{count} more fault", "{count} more faults")}</span> : null}
-        {summary.read < summary.length && !summary.lines ? <span className="fault-more"> {t("{share} of the text could be read.", { share: shareLabel(summary.read / summary.length) })}</span> : null}
+        {summary.faultCount > 1 ? <span className="fault-more">{countLabel(summary.faultCount - 1, "{count} more fault", "{count} more faults")}</span> : null}
+        {summary.read < summary.length && !summary.lines ? <span className="fault-more">{t("{share} of the text could be read.", { share: shareLabel(summary.read / summary.length) })}</span> : null}
       </p>
       <button type="button" className="btn small" onClick={onMend}>
         Mend it

@@ -14,7 +14,7 @@ import type { Compared } from "./use-comparison";
 import type { Check } from "./use-check";
 import type { Converted } from "./use-conversion";
 import type { TableData } from "./use-table";
-import { ENDINGS, TYPES, stem, type Conversion, type Named } from "./work";
+import { ENDINGS, TYPES, outputName, stem, type Conversion, type Named } from "./work";
 
 // What leaves the workspace. Every tool has one main export, which Ctrl+S saves as well.
 
@@ -196,14 +196,14 @@ export function PatchExport({ compared }: { compared: Compared }) {
 
 // ---- a conversion ----
 
-export function saveConverted({ to, input }: Conversion, { output }: Converted): void {
-  if (output) saveText(output.text, input.name || "converted", ENDINGS[to]);
+export function saveConverted(conversion: Conversion, { output }: Converted): void {
+  if (output) saveText(output.text, outputName(conversion), ENDINGS[conversion.to]);
 }
 
 export function ConvertExport({ conversion, converted, onOpen }: { conversion: Conversion; converted: Converted; onOpen: (what: Named) => void }) {
   const { output } = converted;
-  const { to, input } = conversion;
-  const name = fileName(stem(input.name), ENDINGS[to], "converted");
+  const { to } = conversion;
+  const name = fileName(stem(outputName(conversion)), ENDINGS[to], "converted");
   return (
     <Frame disabled={!output?.text}>
       <MenuItem icon={<Download size={18} aria-hidden="true" />} keys="mod+s" more={<span data-user-content="">{name}</span>} onSelect={() => saveConverted(conversion, converted)}>

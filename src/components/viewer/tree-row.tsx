@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import { blockTone } from "@/components/map/layers";
 import { t } from "@/i18n";
-import { ARRAY, NULL, NUMBER, TEXT } from "@/lib/json/scan";
+import { ARRAY, NULL, NUMBER, OBJECT, TEXT } from "@/lib/json/scan";
 import type { TreeRow } from "@/lib/json/tree-rows";
 import { holdsLabel, kindLabel, sizeLabel } from "@/lib/words";
 
@@ -47,6 +47,8 @@ interface RowProps {
   top: number;
   height: number;
   chosen: boolean;
+  /** What the document itself is called. */
+  whole: string;
   /** What is being typed in this row, and what it starts with. */
   editing: { what: Editing; start: string } | null;
   onChoose: () => void;
@@ -56,7 +58,7 @@ interface RowProps {
   onEdited: (typed: string | null) => void;
 }
 
-export function Row({ id, row, top, height, chosen, editing, onChoose, onToggle, onOpenMenu, onEdit, onEdited }: RowProps) {
+export function Row({ id, row, top, height, chosen, whole, editing, onChoose, onToggle, onOpenMenu, onEdit, onEdited }: RowProps) {
   const { kind, name, title, item, order, open, count, depth } = row;
   const holds = kind <= ARRAY;
   return (
@@ -95,15 +97,15 @@ export function Row({ id, row, top, height, chosen, editing, onChoose, onToggle,
       ) : (
         <i className="row-toggle" />
       )}
-      <i className={holds ? "row-kind holds" : `row-kind b-${blockTone(kind)}`} />
-      {editing?.what === "name" ? <Field label={t("Name")} value={editing.start} onDone={onEdited} /> : <b className={item ? "row-order" : undefined}>{depth === 0 && name === null ? "" : (name ?? order)}</b>}
+      {holds ? <i className="row-holds">{kind === OBJECT ? "{}" : "[]"}</i> : <i className={`row-kind b-${blockTone(kind)}`} />}
+      {editing?.what === "name" ? <Field label={t("Name")} value={editing.start} onDone={onEdited} /> : <b className={item ? "row-order" : undefined}>{depth === 0 && name === null && !item ? whole : (name ?? order)}</b>}
       {editing?.what === "value" ? (
         <Field label={t("Value")} value={editing.start} onDone={onEdited} />
       ) : holds ? (
         <>
           {title ? <span className="row-title">{title}</span> : null}
           <span className="row-count">{holdsLabel(kind, count)}</span>
-          {open ? null : <span className="row-value t-mark">{row.preview}</span>}
+          {open || !row.preview ? null : <span className="row-value row-short t-mark">{row.preview}</span>}
         </>
       ) : (
         <span className={`row-value ${toneOf(kind)}`}>

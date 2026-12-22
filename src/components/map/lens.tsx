@@ -6,21 +6,22 @@ import { toDotPath } from "@/lib/json/paths";
 import { ARRAY } from "@/lib/json/scan";
 import type { Peek } from "@/lib/json/session";
 import { wrapLines } from "@/lib/json/wrap";
+import { rtl } from "@/i18n";
 import { factsLabel, holdsLabel, kindLabel, numberLabel, pathLabel, placeLabel, shareLabel, sizeLabel } from "@/lib/words";
 
 /** What is under the lens: a value (or a run of items), or the place where reading stopped. */
 export type Seen = { kind: "value"; peek: Peek } | { kind: "fault"; around: Around };
 
-const LETTERS = 52;
+const LETTERS = 46;
 const short = (text: string) => (text.length <= LETTERS ? text : `…${text.slice(1 - LETTERS)}`);
 
 export const nameOfSeen = ({ path, from, to }: Peek) => (to ? `${toDotPath(path)}[${numberLabel(from)}–${numberLabel(to - 1)}]` : pathLabel(path));
 export const factsOfSeen = ({ kind, count, bytes, share, from, to }: Peek) => factsLabel([to ? holdsLabel(ARRAY, to - from) : kind <= ARRAY ? holdsLabel(kind, count) : kindLabel(kind), sizeLabel(bytes), shareLabel(share)]);
 
 /** Letters and lines that fit into the glass at the size for a whole object. */
-const GLASS = { width: 30, lines: 8 };
+const GLASS = { width: 26, lines: 8 };
 /** Letter sizes for a single value, as shares of the lens: a magnifying glass shows small things large. */
-const SIZES = [0.15, 0.115, 0.09, 0.07, 0.055, 0.045, 0.0362];
+const SIZES = [0.15, 0.115, 0.09, 0.07, 0.055, 0.047, 0.041];
 
 function magnify(text: string): { text: string; size: number } {
   for (const size of SIZES) {
@@ -28,7 +29,7 @@ function magnify(text: string): { text: string; size: number } {
     const shown = breakLines(text, letters, Math.max(1, Math.floor(0.54 / (size * 1.35))));
     if (shown !== null && (!shown.endsWith("…") || size === SIZES.at(-1))) return { text: shown, size };
   }
-  return { text, size: 0.0362 };
+  return { text, size: 0.041 };
 }
 
 function Glass({ seen }: { seen: Seen }) {
@@ -85,7 +86,7 @@ export function LensFace({ seen, children }: { seen: Seen; children?: ReactNode 
             {short(top)}
           </textPath>
         </text>
-        <text className="lens-facts">
+        <text className="lens-facts" direction={rtl() ? "rtl" : "ltr"}>
           <textPath href="#lens-bottom" startOffset="50%" textAnchor="middle">
             {bottom}
           </textPath>

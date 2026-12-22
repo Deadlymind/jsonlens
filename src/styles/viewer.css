@@ -11,6 +11,10 @@
   height: 100dvh;
   min-height: 560px;
 }
+/* Messages stand above the status line, on a phone above the path and the views. */
+:root:has(.workspace) {
+  --k-toast-bottom: 46px;
+}
 .workspace .top {
   padding: 6px var(--pad);
 }
@@ -27,6 +31,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  min-height: 50px;
   padding: 0 var(--pad);
 }
 .tool-tabs {
@@ -143,9 +148,8 @@
   display: flex;
   align-items: center;
   gap: 0.9ch;
-  min-height: 28px;
   max-width: 34ch;
-  padding: 2px 10px;
+  padding: 0 10px;
   border: 0;
   background: none;
   font-size: 13.5px;
@@ -153,8 +157,8 @@
   line-height: 1.3;
   white-space: nowrap;
 }
-.path-strip > .path-step > button {
-  min-height: 38px;
+.path-strip > .path-step {
+  height: 40px;
 }
 .path-step > button:hover {
   text-decoration: underline;
@@ -169,10 +173,14 @@
   font-weight: 450;
   text-overflow: ellipsis;
 }
+/* Three levels sink in, each a little less. Deeper ones stay as high as a finger or a pointer needs them. */
 .path-step > .path-step {
   margin: 3px 3px 3px 0;
 }
-.path-step .path-step .path-step .path-step .path-step {
+.path-step .path-step .path-step > .path-step {
+  margin-block: 2px;
+}
+.path-step .path-step .path-step .path-step > .path-step {
   margin-block: 0;
 }
 .is-deep-1 {
@@ -279,8 +287,14 @@
   color: var(--fault);
 }
 .fault-bar > p {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  gap: 0 14px;
   min-width: 0;
+}
+.fault-more {
+  color: var(--ink-2);
 }
 .fault-bar .plain {
   font-weight: 700;
@@ -562,6 +576,15 @@
 .rows:focus-visible {
   outline-offset: -3px;
 }
+/* Where the keyboard is shows on the row itself. */
+.rows[aria-activedescendant]:focus-visible {
+  outline: 0;
+}
+.rows:focus-visible > div > .row[aria-selected="true"],
+.rows:focus-visible > div > .match[aria-selected="true"] {
+  outline: 2.5px solid var(--accent);
+  outline-offset: -2.5px;
+}
 .rows > div {
   position: relative;
 }
@@ -583,6 +606,10 @@
 }
 .row[aria-selected="true"] {
   background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.row[aria-selected="true"] > :is(.row-count, .row-size, .row-order, .t-mark, .t-null),
+.match[aria-selected="true"] > span {
+  color: var(--ink);
 }
 .row-toggle {
   display: grid;
@@ -608,6 +635,7 @@ button.row-toggle:hover {
   flex: none;
   width: 11px;
   height: 11px;
+  margin-inline: 3px;
   background: var(--none-block);
 }
 .row-kind.b-text {
@@ -619,9 +647,14 @@ button.row-toggle:hover {
 .row-kind.b-bool {
   background: var(--bool-block);
 }
-.row-kind.holds {
-  border: 1.5px solid var(--edge);
-  background: none;
+.row-holds {
+  flex: none;
+  width: 17px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 700;
+  text-align: center;
 }
 .row > b {
   flex: none;
@@ -635,6 +668,7 @@ button.row-toggle:hover {
   font-weight: 500;
 }
 .row-title {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -647,6 +681,10 @@ button.row-toggle:hover {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* What a branch holds gives way long before its name does. */
+.row-short {
+  flex-shrink: 1000;
 }
 .row-size {
   flex: none;
@@ -771,13 +809,18 @@ button.row-toggle:hover {
   outline-offset: -2px;
 }
 .map-area .lens {
-  --d: clamp(210px, min(52cqw, 46cqh), 330px);
+  --d: clamp(230px, min(56cqw, 60cqh), 320px);
   --x: 0.5;
   --y: 0.5;
   transition: opacity 120ms;
 }
 .map-area .lens.away {
   opacity: 0;
+}
+@media (min-width: 760px) {
+  .inspect:not([data-only]) .lens.echo {
+    opacity: 0;
+  }
 }
 /* Small lenses need larger letters on the rim. */
 .map-area .lens-path {
@@ -891,6 +934,9 @@ button.row-toggle:hover {
 }
 .grid:focus-visible {
   outline-offset: -3px;
+}
+.grid[aria-activedescendant]:focus-visible {
+  outline: 0;
 }
 .grid-head {
   position: sticky;
@@ -1010,8 +1056,12 @@ button.row-toggle:hover {
   background: repeating-linear-gradient(135deg, transparent 0 5px, var(--deep-1) 5px 7px);
 }
 .cell[aria-selected="true"] {
-  outline: 2.5px solid var(--accent);
-  outline-offset: -2px;
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1.5px;
+}
+.grid:focus-visible .cell[aria-selected="true"] {
+  outline-width: 3px;
+  outline-offset: -3px;
 }
 .cell-field {
   position: absolute;
@@ -1105,10 +1155,6 @@ button.row-toggle:hover {
   background: var(--on-night);
   color: #101a33;
 }
-.band .choice > :disabled {
-  color: var(--on-night-2);
-  text-decoration: line-through;
-}
 
 /* ---- compare ---- */
 
@@ -1148,20 +1194,27 @@ button.row-toggle:hover {
   display: flex;
   flex: 1;
   align-items: center;
+  justify-content: flex-end;
   gap: 2px;
   min-width: 0;
 }
 .compare-steps > p {
   overflow: hidden;
-  padding-inline-start: 8px;
+  padding-inline-end: 8px;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .compare-steps b {
-  padding-inline-start: 8px;
+  padding-inline-end: 8px;
   font-size: 14px;
+}
+.compare-result .faces {
+  margin-inline-end: 12px;
+}
+.compare-result .faces + .icon-btn {
+  margin-inline-start: auto;
 }
 .compare-sides {
   display: grid;
@@ -1298,6 +1351,9 @@ button.row-toggle:hover {
 .convert-way > span {
   color: var(--on-night-2);
 }
+.convert-way > select {
+  display: none;
+}
 .convert > .pane + .pane {
   border-inline-start: 1px solid var(--edge);
 }
@@ -1360,7 +1416,7 @@ button.row-toggle:hover {
   line-height: 1.35;
   text-align: start;
 }
-.fault-place:hover {
+.fault:not(.chosen):hover {
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 .fault-place > b {
@@ -1414,6 +1470,9 @@ button.row-toggle:hover {
 .menu-form .btn {
   width: 100%;
 }
+.tool-switch > svg {
+  flex: none;
+}
 .menu-note {
   padding: 4px 10px 8px;
   color: var(--ink-2);
@@ -1443,9 +1502,6 @@ button.row-toggle:hover {
 .value-fault {
   color: var(--fault);
   font-size: 15px;
-}
-.value-fault:empty {
-  display: none;
 }
 
 /* ---- less room ---- */
@@ -1538,6 +1594,9 @@ button.row-toggle:hover {
 
 /* A phone shows one view. The path and the ways between the views are down where the thumb is. */
 @media (max-width: 759px) {
+  :root:has(.workspace) {
+    --k-toast-bottom: 118px;
+  }
   .workspace {
     --pad: 12px;
   }
@@ -1586,11 +1645,10 @@ button.row-toggle:hover {
     min-width: 0;
     background: var(--night);
   }
-  .path-strip > .path-step > button {
-    min-height: 44px;
+  .path-strip > .path-step {
+    height: 48px;
   }
   .path-step > button {
-    min-height: 32px;
     font-size: 14px;
   }
   .path-tools {
@@ -1600,7 +1658,7 @@ button.row-toggle:hover {
   }
   .path-tools .icon-btn {
     width: 44px;
-    height: 44px;
+    height: 48px;
   }
   /* The search field comes when it is needed. */
   .tool .find {
@@ -1701,7 +1759,7 @@ button.row-toggle:hover {
     font-size: 16px;
   }
   .map-area .lens {
-    --d: clamp(190px, min(68cqw, 52cqh), 300px);
+    --d: clamp(200px, min(68cqw, 56cqh), 300px);
   }
   .map-area .lens-path {
     font-size: 17px;
@@ -1751,12 +1809,8 @@ button.row-toggle:hover {
     flex-wrap: wrap;
     grid-area: band;
   }
-  .compare-steps {
-    flex: 1 1 100%;
-  }
-  .compare-steps .icon-btn {
-    width: 44px;
-    height: 40px;
+  .compare-steps b {
+    display: none;
   }
   .band-end {
     margin-inline-start: 0;
@@ -1791,20 +1845,23 @@ button.row-toggle:hover {
   .convert-band {
     grid-area: band;
     gap: 6px 4px;
-    justify-content: flex-start;
+    justify-content: space-between;
   }
   .convert > .pane,
   .convert > .pane + .pane {
     grid-area: pane;
     border: 0;
   }
-  .convert-way > span {
+  .convert-way {
+    gap: 8px;
+  }
+  .convert-way > .choice {
     display: none;
   }
-  .convert-way .choice > * {
+  .convert-way > select {
+    display: block;
     min-height: 44px;
-    padding-inline: 9px;
-    font-size: 14.5px;
+    font-size: 16px;
   }
   .options .check,
   .band .check {

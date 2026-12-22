@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronsUpDown, Copy, Ellipsis, FileInput, FilePen, FileText, FolderOpen, GitCompareArrows } from "lucide-react";
+import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronsUpDown, Copy, Ellipsis, Eraser, FileInput, FilePen, FileText, FolderOpen, GitCompareArrows } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useMemo, useRef, useState } from "react";
 import type { FieldHandle } from "@/components/editor/code-field";
@@ -76,7 +76,17 @@ function Strip({ outcome, narrow, total, onGo }: { outcome: Outcome; narrow: boo
   );
 }
 
-function Side({ title, side, value, error, onChange, opening }: { title: string; side: "left" | "right"; value: Named; error: Outcome["errors"][number]; onChange: (value: Named) => void; opening: Opening }) {
+interface SideProps {
+  title: string;
+  side: "left" | "right";
+  value: Named;
+  error: Outcome["errors"][number];
+  onChange: (value: Named) => void;
+  onSwap: () => void;
+  opening: Opening;
+}
+
+function Side({ title, side, value, error, onChange, onSwap, opening }: SideProps) {
   const field = useRef<FieldHandle>(null);
   return (
     <section className="pane" data-part={side} aria-label={title}>
@@ -86,13 +96,18 @@ function Side({ title, side, value, error, onChange, opening }: { title: string;
           {value.name}
         </span>
         <Menu label={side === "left" ? "More for the original" : "More for the changed document"} className="icon-btn" button={<Ellipsis size={20} aria-hidden="true" />} end>
-          <MenuItem icon={<FolderOpen size={18} aria-hidden="true" />} onSelect={opening.pick}>
+          <MenuItem icon={<FolderOpen size={18} aria-hidden="true" />} onSelect={() => opening.pick(side)}>
             Open a file
           </MenuItem>
           <MenuItem icon={<FileInput size={18} aria-hidden="true" />} onSelect={() => opening.bring(side)}>
             Use the open document
           </MenuItem>
-          <MenuItem onSelect={() => onChange({ name: "", text: "" })}>Clear</MenuItem>
+          <MenuItem icon={<ArrowLeftRight size={18} aria-hidden="true" />} onSelect={onSwap}>
+            Swap
+          </MenuItem>
+          <MenuItem icon={<Eraser size={18} aria-hidden="true" />} onSelect={() => onChange({ name: "", text: "" })}>
+            Clear
+          </MenuItem>
         </Menu>
       </div>
       <CodeField ref={field} label={side === "left" ? t("Original JSON") : t("Changed JSON")} hint={side === "left" ? t("Paste the original JSON") : t("Paste the changed JSON")} notation="json" value={value.text} fault={error?.offset ?? null} onChange={(text) => onChange({ ...value, text })} />
@@ -142,6 +157,7 @@ export function CompareTool({ comparison, compared, onChange, opening }: { compa
     show(narrow ? good.changes[next].line : good.changes[next].row, "center");
   };
   const current = good && at >= 0 ? good.changes[at] : null;
+  const swap = () => onChange({ ...comparison, left: right, right: left });
 
   return (
     <div className={away ? "panes compare away" : "panes compare"} data-part={part}>
@@ -157,21 +173,6 @@ export function CompareTool({ comparison, compared, onChange, opening }: { compa
             <span>{busy ? "Comparing…" : same ? "No differences" : "Waiting for two documents"}</span>
           )}
         </p>
-        <div className="compare-steps">
-          <button type="button" className="icon-btn" aria-label="Previous difference" title="Previous difference" disabled={!good?.changes.length} onClick={() => go(at < 0 ? -1 : at - 1)}>
-            <ArrowUp size={18} aria-hidden="true" />
-          </button>
-          <button type="button" className="icon-btn" aria-label="Next difference" title="Next difference" disabled={!good?.changes.length} onClick={() => go(at + 1)}>
-            <ArrowDown size={18} aria-hidden="true" />
-          </button>
-          <p aria-live="polite" data-user-content="">
-            {current && good ? (
-              <>
-                <span>{t("{at} of {count}", { at: numberLabel(at + 1), count: numberLabel(good.changes.length) })}</span> <b className="data">{pathLabel(current.path)}</b>
-              </>
-            ) : null}
-          </p>
-        </div>
         <div className="band-end">
           <label className="check">
             <input type="checkbox" checked={full} onChange={(event) => onChange({ ...comparison, full: event.target.checked })} />
@@ -185,11 +186,11 @@ export function CompareTool({ comparison, compared, onChange, opening }: { compa
       </div>
 
       <div className="compare-sides">
-        <Side title="Original" side="left" value={left} error={outcome?.errors[0] ?? null} opening={opening} onChange={(next) => onChange({ ...comparison, left: next })} />
-        <button type="button" className="icon-btn compare-swap" aria-label="Swap" title="Swap" onClick={() => onChange({ ...comparison, left: right, right: left })}>
+        <Side title="Original" side="left" value={left} error={outcome?.errors[0] ?? null} opening={opening} onSwap={swap} onChange={(next) => onChange({ ...comparison, left: next })} />
+        <button type="button" className="icon-btn compare-swap" aria-label="Swap" title="Swap" onClick={swap}>
           <ArrowLeftRight size={18} aria-hidden="true" />
         </button>
-        <Side title="Changed" side="right" value={right} error={outcome?.errors[1] ?? null} opening={opening} onChange={(next) => onChange({ ...comparison, right: next })} />
+        <Side title="Changed" side="right" value={right} error={outcome?.errors[1] ?? null} opening={opening} onSwap={swap} onChange={(next) => onChange({ ...comparison, right: next })} />
       </div>
 
       <section className="pane compare-result" data-part="result" aria-label="Differences">
@@ -202,6 +203,23 @@ export function CompareTool({ comparison, compared, onChange, opening }: { compa
               JSON Patch
             </button>
           </span>
+          {face === "lines" ? (
+            <div className="compare-steps">
+              <p aria-live="polite" data-user-content="">
+                {current && good ? (
+                  <>
+                    <b className="data">{pathLabel(current.path)}</b> <span>{t("{at} of {count}", { at: numberLabel(at + 1), count: numberLabel(good.changes.length) })}</span>
+                  </>
+                ) : null}
+              </p>
+              <button type="button" className="icon-btn" aria-label="Previous difference" title="Previous difference" disabled={!good?.changes.length} onClick={() => go(at < 0 ? -1 : at - 1)}>
+                <ArrowUp size={18} aria-hidden="true" />
+              </button>
+              <button type="button" className="icon-btn" aria-label="Next difference" title="Next difference" disabled={!good?.changes.length} onClick={() => go(at + 1)}>
+                <ArrowDown size={18} aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
           {face === "patch" && good ? (
             <button type="button" className="icon-btn" aria-label="Copy as JSON Patch" title="Copy as JSON Patch" onClick={() => void attempt(async () => copy(await engine.ask("patch"), t("JSON Patch copied")))}>
               <Copy size={17} aria-hidden="true" />

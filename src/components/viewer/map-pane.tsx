@@ -3,10 +3,10 @@ import { ScanSearch, ZoomOut } from "lucide-react";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { Fracture } from "@/components/map/fracture";
 import { Legend } from "@/components/map/legend";
-import { LensFace, factsOfSeen, nameOfSeen } from "@/components/map/lens";
+import { LensFace, factsOfSeen, nameOfSeen, type Seen } from "@/components/map/lens";
 import { MapPainter, lookOf } from "@/components/map/map-canvas";
 import { MapSheet, placed } from "@/components/map/map-sheet";
-import { centreOf, cutSheet, park, peekOf, type Point } from "@/components/map/sheet";
+import { beside, cutSheet, park, peekOf, type Point } from "@/components/map/sheet";
 import { useGlide, useSize } from "@/components/map/use-glide";
 import { Menu, type MenuHandle } from "@/components/ui/menu";
 import { t } from "@/i18n";
@@ -95,6 +95,9 @@ export function MapPane({ title = "Map", marks, only, onOnly, tools }: { title?:
 
   const restInput = useMemo((): [{ node: number; lines: number; width: number; clip: number }] => [{ node, ...peekOf(selection?.kind ?? ARRAY) }], [node, selection?.kind]);
   const rest = useAnswer(doc.engine, stamp, "peek", selection ? restInput : null);
+  const fault = read < 1 ? (summary?.faults[0]?.offset ?? null) : null;
+  const faultInput = useMemo((): [{ offset: number; before: number; after: number; clip: number }] | null => (fault === null ? null : [{ offset: fault, before: 2, after: 2, clip: 40 }]), [fault]);
+  const around = useAnswer(doc.engine, stamp, "around", faultInput);
 
   // The map zooms out by itself when the selection leaves it. Everybody else has to know.
   const told = useEffectEvent((next: Chart) => {
@@ -136,8 +139,12 @@ export function MapPane({ title = "Map", marks, only, onOnly, tools }: { title?:
 
   const current = gaze && chart && gaze.chart.version === chart.version && samePlace(gaze.chart.place, chart.place) && gaze.chart.width === chart.width ? gaze : null;
   const chosenBlock = chart && chart.chosen >= 0 ? chart.blocks[chart.chosen] : null;
+  // Under the pointer, or at rest: the chosen value, or else the place where reading stopped.
   const peek = current ? current.peek : chosenBlock ? rest : null;
-  const lensOn = lensWanted && peek !== null && read > 0;
+  const seen: Seen | null = peek ? { kind: "value", peek } : around && !chosenBlock ? { kind: "fault", around } : null;
+  const lensOn = lensWanted && seen !== null;
+  /** At rest the lens repeats what text and tree already show. It then only stays when the map is on its own. */
+  const echo = !current && chosen.by !== "load" && chosen.by !== "map" && chosen.by !== "tool";
 
   const moveTo = (at: Point, atOnce = false) => {
     const glass = lens.current;
@@ -145,11 +152,16 @@ export function MapPane({ title = "Map", marks, only, onOnly, tools }: { title?:
     const place = park(at, glass.offsetWidth / 2, chart.width, chart.height);
     glide({ x: place.x / chart.width, y: place.y / chart.height }, atOnce);
   };
-  const home = useEffectEvent((block: Block) => moveTo(centreOf(block)));
+  const crack = read < 1 ? cut.crack : null;
+  const home = useEffectEvent(() => {
+    if (!chart) return;
+    if (chosenBlock) moveTo(beside(chosenBlock, (lens.current?.offsetWidth ?? 0) / 2, chart.width, chart.height));
+    else if (crack) moveTo({ x: chart.width / 2, y: crack.at });
+  });
   const hovering = current !== null;
   useEffect(() => {
-    if (chosenBlock && !hovering) home(chosenBlock);
-  }, [chosenBlock, hovering]);
+    if (!hovering) home();
+  }, [chosenBlock, crack, hovering]);
 
   const asked = useRef(0);
   const look = (at: Point, lifted: boolean) => {
@@ -302,7 +314,6 @@ export function MapPane({ title = "Map", marks, only, onOnly, tools }: { title?:
   };
 
   const looked = current ? chart?.blocks[current.block] : null;
-  const crack = read < 1 ? cut.crack : null;
   const empty = !state.length;
   return (
     <Pane
@@ -331,8 +342,8 @@ export function MapPane({ title = "Map", marks, only, onOnly, tools }: { title?:
         {crack && chart ? <Fracture crack={crack} width={chart.width} height={chart.height} rest={doc.text.slice(summary?.read ?? 0, (summary?.read ?? 0) + 6000)} /> : null}
         {chosenBlock && chart ? <div className="spot chosen" aria-hidden="true" style={placed(chosenBlock, chart.width, chart.height)} /> : null}
         {looked && chart ? <div className="spot" aria-hidden="true" style={placed(looked, chart.width, chart.height)} /> : null}
-        <div ref={lens} className={`lens${lensOn ? "" : " away"}`} aria-hidden="true">
-          {peek ? <LensFace seen={{ kind: "value", peek }} /> : null}
+        <div ref={lens} className={`lens${lensOn ? "" : " away"}${echo ? " echo" : ""}${seen?.kind === "fault" ? " on-fault" : ""}`} aria-hidden="true">
+          {seen ? <LensFace seen={seen} /> : null}
         </div>
         {empty ? <p className="map-empty">{t("Paste JSON here, type it, or drop a file anywhere on this page.")}</p> : null}
       </div>

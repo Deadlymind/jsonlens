@@ -1,8 +1,9 @@
 "use client";
 import { Search } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { MapSheet } from "@/components/map/map-sheet";
+import { useSize } from "@/components/map/use-glide";
 import { t } from "@/i18n";
 import { toPointer } from "@/lib/json/paths";
 import { Session } from "@/lib/json/session";
@@ -17,7 +18,8 @@ const QUESTIONS = [
   { label: "Every depth above 40 metres", path: "$.depths[*][?(@ > 40)]" },
 ];
 const SHOWN = 6;
-const SIZE = { width: 860, height: 500 };
+/** The size of the first map, until the real one is known. */
+const FIRST = { width: 860, height: 500 };
 
 /** A question in JSONPath, answered on the map: what fits stays lit. */
 export function Question() {
@@ -28,11 +30,13 @@ export function Question() {
     return own;
   });
   const [typed, setTyped] = useState(QUESTIONS[0].path);
+  const area = useRef<HTMLDivElement>(null);
+  const { width, height } = useSize(area) ?? FIRST;
   const { found, layout, items } = useMemo(() => {
     const wanted = typed.trim();
     const result = session.find({ typed: wanted });
-    return { found: result, layout: session.map({ place: null, ...SIZE }), items: session.foundItems({ from: 0, to: SHOWN }) };
-  }, [session, typed]);
+    return { found: result, layout: session.map({ place: null, width, height }), items: session.foundItems({ from: 0, to: SHOWN }) };
+  }, [session, typed, width, height]);
   const { error, total } = found;
 
   return (
@@ -67,7 +71,7 @@ export function Question() {
           </ol>
         </div>
       </div>
-      <div className="question-map">
+      <div className="question-map" ref={area}>
         <div className="flip">
           <MapSheet layout={layout} hits={layout.hits ?? layout.blocks.map(() => 0)} />
         </div>

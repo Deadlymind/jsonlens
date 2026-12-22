@@ -11,20 +11,9 @@ import type { Desk } from "./desk";
 
 // Everything that can be done with the selected value or the whole text, for buttons, menus, keys and the palette alike.
 
-/** Say what happened, with the way back for as long as nothing else has changed. */
-export function sayWithUndo(doc: JsonDocument, text: string, description?: string): void {
-  const { version } = doc.snapshot();
-  toast.info(text, {
-    id: "change",
-    description,
-    action: {
-      label: t("Undo"),
-      onClick: () => {
-        if (doc.snapshot().version === version) doc.undo();
-        else toast.info(t("The document has changed since then. Undo goes back step by step."), { id: "change" });
-      },
-    },
-  });
+/** Say what happened, with the way back. The message goes with the next change. */
+export function sayWithUndo(doc: JsonDocument, text: string): void {
+  toast.info(text, { id: "change", action: { label: t("Undo"), onClick: () => void doc.undo() } });
 }
 
 export function undo(doc: JsonDocument): void {

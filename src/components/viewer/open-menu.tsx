@@ -28,7 +28,7 @@ export function OpenMenu({ opening, drafts }: { opening: Opening; drafts: Drafts
         </>
       }
     >
-      <MenuItem icon={<FolderOpen size={18} aria-hidden="true" />} keys="mod+o" onSelect={opening.pick}>
+      <MenuItem icon={<FolderOpen size={18} aria-hidden="true" />} keys="mod+o" onSelect={() => opening.pick()}>
         {pair ? "Open one or two files" : "Open a file"}
       </MenuItem>
       <MenuItem icon={<ClipboardPaste size={18} aria-hidden="true" />} onSelect={opening.paste}>

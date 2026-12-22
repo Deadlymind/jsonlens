@@ -196,6 +196,31 @@ describe("the open document", () => {
     expect((await doc.step(-1))?.path).toEqual([2]);
   });
 
+  it("does not take a sample for somebody's work until it is changed", async () => {
+    const { doc } = open();
+    doc.load("[1]", { name: "sample.json", label: "Open sample.json", sample: true });
+    expect(state(doc).touched).toBe(false);
+    doc.undo();
+    expect(doc.text).toBe(text);
+    doc.redo();
+    await doc.select({ path: [0] }, "tree");
+    await doc.edit((node) => ({ do: "set", node, value: "2" }), { origin: "tree", label: "Change a value" });
+    expect(state(doc).touched).toBe(true);
+  });
+
+  it("knows the text a document was opened with, also after steps back and forward", async () => {
+    const { doc } = open();
+    await doc.select({ path: ["a"] }, "tree");
+    await doc.edit((node) => ({ do: "set", node, value: "2" }), { origin: "tree", label: "Change a value" });
+    expect(doc.meta.opened).toBe(text);
+    doc.load("[1]", { name: "b.json", label: "Open b.json" });
+    expect(doc.meta.opened).toBe("[1]");
+    doc.undo();
+    expect(doc.meta.opened).toBe(text);
+    doc.redo();
+    expect(doc.meta.opened).toBe("[1]");
+  });
+
   it("takes another name without a step back", () => {
     const doc = new JsonDocument().begin("[1]", { name: "a.json" }, []);
     doc.rename("b.json");

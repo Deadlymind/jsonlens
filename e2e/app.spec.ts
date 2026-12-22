@@ -22,6 +22,12 @@ async function start(page: Page, address = VIEWER) {
   await settle(page);
 }
 
+/** A picture of something that has just been opened: wait until it stands still. */
+async function picture(page: Page, name: string) {
+  await page.waitForTimeout(350);
+  await shoot(page, name);
+}
+
 /** What arrives on the disk. */
 async function saved(page: Page, act: () => Promise<unknown>) {
   const [download] = await Promise.all([page.waitForEvent("download"), act()]);
@@ -59,7 +65,7 @@ test("one selection for text, tree and map", async ({ page }) => {
   await tree(page).focus();
   await page.keyboard.press("End");
   await expect(chosen(page)).toContainText("website");
-  await expect(page.locator(".cm-chosen")).toHaveText("null");
+  await expect(page.locator(".cm-chosen")).toHaveText('"website": null');
 
   // From the text to the others.
   await page.keyboard.press("Home");
@@ -73,8 +79,7 @@ test("one selection for text, tree and map", async ({ page }) => {
   // And from the map.
   const box = (await map(page).boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.45, { steps: 6 });
-  await page.waitForTimeout(400);
-  await shoot(page, "app-lens");
+  await picture(page, "app-lens");
   await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.45);
   await expect.poll(() => path(page)).not.toEqual(["ferry.json", "line"]);
   expect(problems).toEqual([]);
@@ -98,8 +103,7 @@ test("the map is zoomed with a click, the wheel and the keys", async ({ page }) 
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6);
   await page.mouse.wheel(0, -120);
   await expect(whole).toBeVisible();
-  await page.waitForTimeout(500);
-  await shoot(page, "app-zoomed");
+  await picture(page, "app-zoomed");
   await page.mouse.wheel(0, 120);
   await expect(whole).toBeHidden();
 });
@@ -120,7 +124,7 @@ test("edits in the tree reach the text, and every step can be taken back", async
   await expect(text(page)).toContainText('"ship": "Third Try"');
   await page.keyboard.press("F2");
   await page.locator(".row-field").fill("boat");
-  await shoot(page, "app-tree-edit");
+  await picture(page, "app-tree-edit");
   await page.keyboard.press("Enter");
   await expect(text(page)).toContainText('"boat": "Third Try"');
 
@@ -153,7 +157,7 @@ test("adds a value with the dialog", async ({ page }) => {
   await dialog.getByRole("textbox", { name: "Value" }).fill("x");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog.getByRole("alert")).not.toBeEmpty();
-  await shoot(page, "app-dialog-fault");
+  await picture(page, "app-dialog-fault");
   await dialog.getByLabel("Name").fill("sails");
   await dialog.getByRole("button", { name: "Object or list" }).click();
   await dialog.getByRole("textbox", { name: "Value" }).fill('{"main": 2, "spare": 0}');
@@ -175,7 +179,7 @@ test("a broken document shows its fracture and is mended", async ({ page }) => {
   await bar.getByRole("button", { name: "Mend it" }).click();
   await expect(page.locator(".mended-bar")).toContainText(/Mended in \d+ places/);
   await expect(status(page)).toHaveText("Valid JSON");
-  await shoot(page, "app-mended");
+  await picture(page, "app-mended");
   const { text: whole } = await savedDocument(page);
   expect(JSON.parse(whole).boats[3].afloat).toBe(false);
   await page.locator(".mended-bar").getByRole("button", { name: "Undo" }).click();
@@ -191,11 +195,11 @@ test("finds words and answers JSONPath in every view", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.locator(".find output")).toHaveText(/^2 of \d+$/);
   await expect(chosen(page)).toContainText(/boat|name/);
-  await shoot(page, "app-search");
+  await picture(page, "app-search");
 
   await search(page).fill("$.sailings[?(@.minutes < 20)]");
   await expect(page.getByRole("listbox", { name: "Matches" }).getByRole("option")).toHaveCount(2);
-  await shoot(page, "app-query");
+  await picture(page, "app-query");
   const { name, text: found } = await saved(page, () => page.locator(".matches").getByRole("button", { name: "Download" }).click());
   expect(name).toBe("query-result.json");
   expect(JSON.parse(found).map(({ minutes }: { minutes: number }) => minutes)).toEqual([15, 15]);
@@ -226,7 +230,7 @@ test("a list as a table: sort, filter, change a cell, take it along", async ({ p
   await grid.locator(".cell-field").fill("Collects spoons");
   await page.keyboard.press("Enter");
   await expect(grid.getByRole("row").nth(1)).toContainText("Collects spoons");
-  await shoot(page, "app-table-edit");
+  await picture(page, "app-table-edit");
 
   const csv = await exported(page, /^CSV/);
   expect(csv.name).toBe("crew.csv");
@@ -239,16 +243,14 @@ test("a list as a table: sort, filter, change a cell, take it along", async ({ p
 test("the table of the sample", async ({ page }) => {
   await start(page, `${VIEWER}?tab=table`);
   await expect(page.getByRole("grid", { name: "Table" })).toBeVisible();
-  await page.waitForTimeout(300);
-  await shoot(page, "app-table");
+  await picture(page, "app-table");
   expect(await serious(page)).toEqual([]);
 });
 
 test("compares two files and writes a patch", async ({ page }) => {
   await start(page, `${VIEWER}?tab=diff`);
   await expect(page.locator(".compare-counts")).toContainText("changed");
-  await page.waitForTimeout(400);
-  await shoot(page, "app-compare");
+  await picture(page, "app-compare");
   expect(await serious(page)).toEqual([]);
   await open(page, file("before.json", '{"a": 1, "list": ["x", "y"], "big": 12345678901234567890}'), file("after.json", '{"list": ["x", "y", "z"], "a": 1, "big": 12345678901234567891}'));
   await expect(page.locator(".compare-counts")).toContainText("1 added");
@@ -268,8 +270,7 @@ test("compares two files and writes a patch", async ({ page }) => {
 test("converts there and back without losing a digit", async ({ page }) => {
   await start(page, `${VIEWER}?tab=convert`);
   await expect(page.getByRole("textbox", { name: "Output" })).toContainText("line: Puffin Line");
-  await page.waitForTimeout(300);
-  await shoot(page, "app-convert");
+  await picture(page, "app-convert");
   expect(await serious(page)).toEqual([]);
   await open(page, file("crew.json", CREW));
   const yaml = await savedDocument(page);
@@ -296,8 +297,7 @@ test("a schema from the data finds what breaks it", async ({ page }) => {
   await expect(faults).toHaveCount(3);
   await faults.filter({ hasText: "season" }).getByRole("button").first().click();
   await expect(chosen(page)).toContainText("season");
-  await page.waitForTimeout(400);
-  await shoot(page, "app-schema");
+  await picture(page, "app-schema");
   expect(await serious(page)).toEqual([]);
 });
 
@@ -351,7 +351,7 @@ test("the work is still there after a reload", async ({ page }) => {
   // An address with a sample wins, and the own document stays within reach.
   await start(page, `${VIEWER}?sample=ferry`);
   await page.getByRole("button", { name: "Open", exact: true }).click();
-  await shoot(page, "app-open-menu");
+  await picture(page, "app-open-menu");
   await page.getByRole("button", { name: /The document before this one/ }).click();
   await expect(text(page)).toContainText("Fourth Try");
 });
@@ -363,7 +363,8 @@ test("what cannot be opened is explained", async ({ page }) => {
   await open(page, file("broken.yaml", "a: [1, 2\nb: 3", "text/yaml"));
   await expect(page.locator(".k-toast, [data-kit]").getByText(/Line \d/).first()).toBeVisible();
   // Nothing was lost on the way.
-  await expect(text(page)).toContainText("Puffin Line");
+  expect((await path(page))[0]).toBe("ferry.json");
+  await expect(status(page)).toHaveText("Valid JSON");
   // UTF-16 with a mark at the start, as some Windows programs write it.
   await open(page, file("wide.json", Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('{"wide": "Færøerne"}', "utf16le")])));
   await expect(text(page)).toContainText("Færøerne");
@@ -374,8 +375,7 @@ test("the export menu, and other notations", async ({ page }) => {
   await start(page);
   await open(page, file("crew.json", CREW));
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  await page.waitForTimeout(250);
-  await shoot(page, "app-export-menu");
+  await picture(page, "app-export-menu");
   expect(await serious(page)).toEqual([]);
   await page.keyboard.press("Escape");
   const min = await exported(page, /^Minified JSON/);
@@ -400,10 +400,10 @@ test.describe("on a phone", () => {
 
     await views.getByRole("button", { name: "Tree" }).click();
     await expect(tree(page)).toBeVisible();
-    await shoot(page, "app-phone-tree");
+    await picture(page, "app-phone-tree");
     await page.getByRole("button", { name: "Change the value" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
-    await shoot(page, "app-phone-dialog");
+    await picture(page, "app-phone-dialog");
     await page.keyboard.press("Escape");
 
     await open(page, file("crew.json", CREW));
@@ -414,7 +414,7 @@ test.describe("on a phone", () => {
     await expect(search(page)).toBeFocused();
     await search(page).fill("Ola");
     await expect(page.locator(".find output")).toHaveText("1 of 1");
-    await shoot(page, "app-phone-search");
+    await picture(page, "app-phone-search");
     await page.getByRole("button", { name: "Clear search" }).click();
 
     await views.getByRole("button", { name: "Tree" }).click();
@@ -449,7 +449,7 @@ test.describe("on a phone", () => {
       await page.waitForTimeout(700);
     };
     await tools.click();
-    await shoot(page, "app-phone-tools");
+    await picture(page, "app-phone-tools");
     await page.keyboard.press("Escape");
     await go("Compare");
     await expect(page.locator(".compare-counts")).toContainText("changed");

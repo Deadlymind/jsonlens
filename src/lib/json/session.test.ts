@@ -66,7 +66,7 @@ describe("one document", () => {
     desk.session.fold({ node: 0, all: true, open: false });
     desk.session.fold({ node: desk.at("ports"), open: true });
     const before = desk.rows();
-    expect(before).toEqual(["0:", ' line "Puffin Line"', " boats [{…}, {…}]", " ports:", "  hal { depth: 3.50 }", "  mir { depth: 5 }"]);
+    expect(before).toEqual(["0:", ' line "Puffin Line"', " boats Stubborn Gull, Second Try", " ports:", "  hal { depth: 3.50 }", "  mir { depth: 5 }"]);
     // Typing at the start, twice, without looking in between.
     const from = fleet.indexOf('"Puffin');
     desk.text = applyPatches(desk.text, [{ from, to: from, insert: "" }]);

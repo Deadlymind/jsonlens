@@ -49,7 +49,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Does JSONLens remember what I pasted?",
-    a: "Yes, on this device only. The document you work on is kept in the storage of this browser, so it is still there when you come back; documents above 30 MB are not kept. You can switch this off in the viewer, and \"Clear saved work\" on the privacy page deletes the copy.",
+    a: "Yes, on this device only. The document you work on and the one before it are kept in the storage of this browser, so they are still there when you come back; documents above 30 MB are not kept. You can switch this off in the viewer, and \"Clear saved work\" on the privacy page deletes everything that was kept.",
   },
   {
     q: "Does it work offline?",

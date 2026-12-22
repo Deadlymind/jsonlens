@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { REST } from "@/components/home/sheets";
 import { t } from "@/i18n";
-import { copy, useCommands, type Command } from "@/kit";
+import { copy, edited, useCommands, type Command } from "@/kit";
 import { attempt } from "@/lib/attempt";
 import { JsonDocument } from "@/lib/document";
 import type { Fix } from "@/lib/json/mend";
@@ -30,7 +30,7 @@ import { useDrafts } from "./use-drafts";
 import { addressBrings, sampleComparison, useOpening } from "./use-opening";
 import { useTable } from "./use-table";
 import { ValueDialog } from "./value-dialog";
-import { newChecking, newComparison, newConversion, newTableView, stem, type Checking, type Comparison, type Conversion, type TableView } from "./work";
+import { newChecking, newComparison, newConversion, newTableView, outputName, stem, type Checking, type Comparison, type Conversion, type TableView } from "./work";
 
 const Wait = () => <p className="pane-empty">Working…</p>;
 const TableTool = dynamic(() => import("./table-tool").then((part) => part.TableTool), { ssr: false, loading: Wait });
@@ -93,6 +93,8 @@ export function Viewer() {
     arrived.current = addressBrings(window.location.search);
   }, []);
   const drafts = useDrafts(doc, works, () => arrived.current);
+  // A message that offers Undo goes when something else has been changed.
+  useEffect(() => edited(), [version, comparison, conversion, checking]);
 
   const here = { name, text: doc.text };
   const { opened } = doc.meta;
@@ -158,10 +160,13 @@ export function Viewer() {
     else saveDocument(doc);
   };
 
+  // Comparing and converting are about other texts than the open document.
+  const texts = tool === "compare" ? [shownComparison.left, shownComparison.right] : tool === "convert" ? [shownConversion.input, { name: outputName(shownConversion), text: converted.output?.text ?? "" }] : null;
+
   const onDocument = tool === "inspect" || tool === "table" || tool === "schema";
   const broken = Boolean(summary?.faultCount);
   const commands: Command[] = [
-    { id: "open-file", title: t("Open a file"), group: t("Document"), keys: "mod+o", run: opening.pick },
+    { id: "open-file", title: t("Open a file"), group: t("Document"), keys: "mod+o", run: () => opening.pick() },
     { id: "paste-text", title: t("Paste a text"), group: t("Document"), run: opening.paste },
     { id: "export", title: t("Export"), group: t("Document"), keys: "mod+s", also: "save download", run: exportMain },
     { id: "copy-document", title: t("Copy the document"), group: t("Document"), run: () => void copy(doc.text, t("Document copied")) },
@@ -232,7 +237,7 @@ export function Viewer() {
             <SchemaTool checking={shownChecking} check={check} onChange={setChecking} onInfer={(options) => void infer(options)} />
           )}
         </div>
-        <StatusBar drafts={drafts} busy={opening.busy} />
+        <StatusBar drafts={drafts} busy={opening.busy} texts={texts} />
         {opening.field}
         {asking ? <ValueDialog request={asking} onClose={() => setAsking(null)} /> : null}
       </main>

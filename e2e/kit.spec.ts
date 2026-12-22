@@ -24,6 +24,7 @@ test("lists all apps and finds one by what it does", async ({ page }) => {
   await button.click();
   const sheet = page.getByRole("dialog", { name: "All Loadout apps" });
   await expect(sheet.getByRole("link").filter({ hasText: /\w/ })).toHaveCount(51);
+  await settle(page, 400);
   await shoot(page, "kit-apps");
   expect(await serious(new AxeBuilder({ page }).include(".k-sheet-apps"))).toEqual([]);
   await sheet.getByRole("searchbox").fill("invoice");
@@ -40,6 +41,7 @@ test("runs a command from the palette", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+Shift+P");
   const palette = page.getByRole("dialog", { name: "Commands" });
   await expect(palette.getByRole("combobox")).toBeFocused();
+  await settle(page, 400);
   await shoot(page, "kit-palette");
   expect(await serious(new AxeBuilder({ page }).include(".k-sheet-palette"))).toEqual([]);
   const wasDark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
@@ -55,7 +57,11 @@ test("shows its keyboard shortcuts", async ({ page }) => {
   await page.locator("body").press("Shift+?");
   const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(sheet).toBeVisible();
+  await settle(page, 400);
   await shoot(page, "kit-shortcuts");
+  // Every row says what its keys do.
+  await expect(sheet.locator("dt").filter({ hasNotText: /\S/ })).toHaveCount(0);
+  expect(await serious(new AxeBuilder({ page }).include(".k-sheet-keys"))).toEqual([]);
 });
 
 for (const kind of Object.keys(app.takes ?? {}) as Kind[]) {
@@ -113,6 +119,25 @@ test("can be installed", async ({ page }) => {
 
 test.describe("without a connection", () => {
   test.use({ serviceWorkers: "allow" });
+  // The bundler writes what a worker has to load behind the "#" of its address.
+  test("a worker keeps its whole address", async ({ page }) => {
+    test.skip(Boolean(process.env.BASE_URL), "only the test server knows this worker");
+    await page.goto(app.at);
+    await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });
+    const seen = await page.evaluate(async () => {
+      const ask = () =>
+        new Promise<string>((done) => {
+          const worker = new Worker("/_next/static/where-am-i.js#params=1");
+          worker.onmessage = (event) => done(new URL(event.data).hash);
+          worker.onerror = () => done("did not start");
+        });
+      // The service worker keeps the app by plain addresses, without anything behind them.
+      await fetch("/_next/static/where-am-i.js");
+      while (!(await caches.match("/_next/static/where-am-i.js"))) await new Promise((next) => setTimeout(next, 50));
+      return { controlled: Boolean(navigator.serviceWorker.controller), kept: await ask() };
+    });
+    expect(seen).toEqual({ controlled: true, kept: "#params=1" });
+  });
   test("opens again", async ({ page, context }) => {
     await page.goto(app.at);
     await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });

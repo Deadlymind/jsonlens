@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { PasteDialog } from "@/components/ui/paste-dialog";
 import { locale, t } from "@/i18n";
 import { isWriting, toast, useIntake } from "@/kit";
@@ -55,7 +55,8 @@ export function addressBrings(search: string): boolean {
 
 export interface Opening {
   busy: string | null;
-  pick: () => void;
+  /** Ask for a file. When comparing, a side can be named that a single file is for. */
+  pick: (side?: "left" | "right") => void;
   paste: () => void;
   sample: (id: string) => void;
   /** Take the open document over into this tool. */
@@ -99,14 +100,17 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
     sayWithUndo(doc, t("Opened {name} ({size})", { name, size: sizeLabel(new Blob([text]).size) }));
   };
 
-  /** One text goes to the side that is still free, two are a pair. */
-  const compareThese = ([first, second]: Named[]) => {
+  /** One text goes to the side that was asked for or is still free, two are a pair. */
+  const compareThese = ([first, second]: Named[], side?: "left" | "right" | null) => {
     const { left, right } = comparison;
-    const full = left.text.trim() !== "" && right.text.trim() !== "";
-    if (second) setComparison({ ...comparison, left: first, right: second });
-    else if (left.text.trim()) setComparison({ ...comparison, right: first });
-    else setComparison({ ...comparison, left: first });
-    if (!second && full) toast.info(t("{name} is the changed document now.", { name: first.name }), { id: "change", action: { label: t("Undo"), onClick: () => setComparison(comparison) } });
+    if (second) {
+      setComparison({ ...comparison, left: first, right: second });
+      return;
+    }
+    const to = side ?? (left.text.trim() ? "right" : "left");
+    setComparison({ ...comparison, [to]: first });
+    if (left.text.trim() && right.text.trim())
+      toast.info(to === "left" ? t("{name} is the original now.", { name: first.name }) : t("{name} is the changed document now.", { name: first.name }), { id: "change", action: { label: t("Undo"), onClick: () => setComparison(comparison) } });
   };
 
   /** A text for converting. It never goes to the notation that it already has. */
@@ -115,9 +119,9 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
     setConversion({ ...conversion, input: { name, text }, from: notation, to: to === notation ? other : to });
   };
 
-  const receive = async (list: Incoming[]) => {
+  const receive = async (list: Incoming[], side?: "left" | "right" | null) => {
     const [first] = list;
-    if (tool === "compare") compareThese(await Promise.all(list.map(asJson)));
+    if (tool === "compare") compareThese(await Promise.all(list.map(asJson)), side);
     else if (tool === "convert") convertThis(first);
     else if (tool === "schema" && first.notation === "json" && isSchema(first)) setChecking({ ...checking, schema: { name: first.name, text: first.text } });
     else {
@@ -137,11 +141,16 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
     }
   };
 
+  /** The side whose menu opened the file dialog. */
+  const asked = useRef<"left" | "right" | null>(null);
   const intake = useIntake({
     accept: ACCEPT,
     multiple: tool === "compare",
     dropText: tool === "compare" ? t("Drop one or two files to compare them") : t("Drop the file to open it"),
-    onFiles: (files) => void during(t("Reading {name}", { name: files[0].name }), async () => receive(await Promise.all(files.slice(0, 2).map(incoming)))),
+    onFiles: (files, how) => {
+      const side = how === "picked" ? asked.current : null;
+      void during(t("Reading {name}", { name: files[0].name }), async () => receive(await Promise.all(files.slice(0, 2).map(incoming)), side));
+    },
   });
 
   const takeText = (text: string) => {
@@ -212,7 +221,10 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
 
   return {
     busy,
-    pick: intake.pick,
+    pick: (side) => {
+      asked.current = side ?? null;
+      intake.pick();
+    },
     paste: () => setPasting(true),
     sample,
     bring: (side = "left") => {

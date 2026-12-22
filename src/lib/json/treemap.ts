@@ -217,10 +217,11 @@ export function layoutMap(doc: DocIndex, place: Place, width: number, height: nu
       if (weights.length > 1) {
         let least = Infinity;
         let most = 0;
-        for (const weight of weights) {
-          if (weight < least) least = weight;
+        weights.forEach((weight, k) => {
           if (weight > most) most = weight;
-        }
+          // The last run of a list holds what is left over. It may be small without being another kind of thing.
+          if (weight < least && !(list[k].group && k > 0 && k === weights.length - 1)) least = weight;
+        });
         // Lists keep their order as long as their items are alike.
         if (!ordered || most > least * 6) {
           const order = weights.map((_, k) => k).sort((a, b) => weights[b] - weights[a]);

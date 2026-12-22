@@ -62,3 +62,6 @@ export const TYPES: Record<string, string> = { json: "application/json", jsonl: 
 
 /** The name of a file without its ending. */
 export const stem = (name: string) => name.replace(/\.[a-z0-9]{1,8}$/i, "");
+
+/** What the converted text is called. */
+export const outputName = ({ input, to }: Conversion) => `${stem(input.name) || "converted"}.${ENDINGS[to]}`;

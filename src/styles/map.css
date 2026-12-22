@@ -139,9 +139,6 @@
   align-items: center;
   gap: 7px;
 }
-.legend .none {
-  color: var(--ink-2);
-}
 .swatch {
   flex: none;
   width: 16px;

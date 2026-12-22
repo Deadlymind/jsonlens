@@ -16,12 +16,14 @@ export function Legend({ mix, scale }: { mix: Mix; scale: number }) {
   const square = scale > 0 ? squareOf(scale) : null;
   return (
     <ul className="legend">
-      {TONES.map((tone, k) => (
-        <li key={tone} className={mix[k] > 0 ? undefined : "none"}>
-          <i className={`swatch b-${tone}`} aria-hidden="true" />
-          <span>{NAMES[tone]}</span> <span translate="no">{shareLabel(mix[k])}</span>
-        </li>
-      ))}
+      {TONES.map((tone, k) =>
+        mix[k] > 0 ? (
+          <li key={tone}>
+            <i className={`swatch b-${tone}`} aria-hidden="true" />
+            <span>{NAMES[tone]}</span> <span translate="no">{shareLabel(mix[k])}</span>
+          </li>
+        ) : null,
+      )}
       {square ? (
         <li>
           <i className="measure" aria-hidden="true" style={{ width: square.side, height: square.side }} />

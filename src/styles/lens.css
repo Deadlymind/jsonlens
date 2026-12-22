@@ -67,8 +67,8 @@
   text-align: left;
 }
 .lens-code {
-  font-size: calc(var(--d) * 0.0362);
-  line-height: 1.42;
+  font-size: calc(var(--d) * 0.041);
+  line-height: 1.4;
   white-space: pre;
 }
 .lens-value {
@@ -85,6 +85,7 @@
 }
 .lens-code.fault {
   width: calc(var(--d) * 0.82);
+  font-size: calc(var(--d) * 0.0385);
   line-height: 2.1;
 }
 .lens-code.fault > div {

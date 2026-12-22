@@ -54,6 +54,14 @@ describe("the map", () => {
     }
   });
 
+  it("keeps the runs of a long list in order, although the last one is what is left over", () => {
+    const log = scan(JSON.stringify(Array.from({ length: 5030 }, (_, k) => ({ id: 1000 + k, open: true }))));
+    const { blocks } = layoutMap(log, wholePlace(log), 900, 600);
+    const runs = blocks.filter((block) => block.up < 0);
+    expect(runs.map((block) => block.from)).toEqual([0, 1000, 2000, 3000, 4000, 5000]);
+    expect(runs.at(-1)).toMatchObject({ kind: GROUP, count: 30 });
+  });
+
   it("names the items of a list by what people would call them", () => {
     expect(titleOf(office, nodeAtPath(office, ["boats", 3]))).toBe("Boat 3");
     expect(map.blocks.some((block) => block.name === "Boat 3")).toBe(true);

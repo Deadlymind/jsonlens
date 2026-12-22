@@ -84,7 +84,7 @@ export const apps: readonly App[] = [
   { id: "tabsplit", name: "TabSplit", group: "money", at: "/app/", does: "Split a group’s expenses and see who owes whom." },
 
   { id: "chatrewind", name: "ChatRewind", group: "personal", at: "/editor/", does: "Discover the patterns in a WhatsApp chat export.", takes: { chat: "Look back at the chat" } },
-  { id: "timemirror", name: "TimeMirror", group: "personal", at: "/editor/", does: "See where your time goes with a calendar breakdown.", takes: { calendar: "See where the time went" } },
+  { id: "timemirror", name: "TimeMirror", group: "personal", at: "/editor/", does: "See how much time meetings take and what they leave in one piece.", takes: { calendar: "See where the time went" } },
 ];
 
 /** The three apps that go best with each one: what comes before it, after it or beside it. */

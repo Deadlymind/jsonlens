@@ -63,6 +63,12 @@ export function ValueDialog({ request, onClose }: { request: ValueRequest; onClo
     }
   };
 
+  const faultOn = (what: "name" | "value") =>
+    fault?.on === what ? (
+      <p id={`${id}-fault`} className="value-fault" role="alert">
+        {fault.message}
+      </p>
+    ) : null;
   const place = request.do === "change" ? request.detail.path : request.parent.path;
   return (
     <Modal title={request.do === "change" ? "Change the value" : named ? "Add a key" : "Add an item"} onClose={onClose} className="value-dialog">
@@ -80,6 +86,7 @@ export function ValueDialog({ request, onClose }: { request: ValueRequest; onClo
           <label className="value-row">
             <span>Name</span>
             <input className="field data" value={name} autoFocus={request.do === "add"} spellCheck={false} autoComplete="off" autoCapitalize="off" aria-invalid={fault?.on === "name"} aria-describedby={fault?.on === "name" ? `${id}-fault` : undefined} onChange={(event) => (setName(event.target.value), setFault(null))} />
+            {faultOn("name")}
           </label>
         ) : null}
         <div className="choice" role="group" aria-label="Type of the value">
@@ -120,9 +127,7 @@ export function ValueDialog({ request, onClose }: { request: ValueRequest; onClo
             }}
           />
         )}
-        <p id={`${id}-fault`} className="value-fault" role="alert">
-          {fault?.message}
-        </p>
+        {faultOn("value")}
         <div className="dialog-end">
           <button type="submit" className="btn main">
             {request.do === "change" ? "Save the value" : "Add"}
