@@ -159,7 +159,7 @@ export function DiffPanel({ withSample }: DiffPanelProps) {
         <Button variant="ghost" size="sm" onClick={() => setInputsOpen((v) => !v)} aria-expanded={inputsOpen}>
           {inputsOpen ? <PanelTopClose /> : <PanelTopOpen />} {inputsOpen ? "Hide inputs" : "Show inputs"}
         </Button>
-        <div className="ml-auto flex items-center gap-2 pr-1">
+        <div className="ms-auto flex items-center gap-2 pe-1">
           <Switch id="diff-expand" checked={expandSame} onCheckedChange={setExpandSame} />
           <Label htmlFor="diff-expand" className="text-xs font-normal text-muted-foreground">
             Show unchanged in full
@@ -191,7 +191,7 @@ export function DiffPanel({ withSample }: DiffPanelProps) {
               <Chip className="bg-diff-del/20" label={countLabel(result.removed, "{count} removed", "{count} removed")} />
               <Chip className="bg-diff-mod/25" label={countLabel(result.changed, "{count} changed", "{count} changed")} />
               {result.truncated ? <span className="text-muted-foreground">Display shortened: too many rows to list</span> : null}
-              <div className="ml-auto flex min-w-0 items-center gap-1">
+              <div className="ms-auto flex min-w-0 items-center gap-1">
                 {active ? (
                   <code dir="ltr" className="min-w-0 truncate font-mono text-[11px] text-muted-foreground" title={active.path}>
                     {numberLabel(current + 1)} / {numberLabel(result.changes.length)} · {active.path}

@@ -9,7 +9,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "How large a file can I open?",
-    a: "Files of tens of megabytes work well. The document is parsed off the main thread and the tree only renders the rows on screen, so scrolling stays smooth with millions of nodes. Above about 5 MB the text editor switches to a read-only preview of the start of the file, while the tree, search, queries, formatting and downloads keep working on the whole document. The practical limit is your device's memory.",
+    a: "Files of tens of megabytes work well. The document is parsed off the main thread and the tree only renders the rows on screen, so scrolling stays smooth with millions of nodes. Above about 5 MB the text editor switches to a read-only preview of the start of the file, while the tree, search, queries, formatting and downloads keep working on the whole document. Files larger than 200 MB cannot be opened. Available memory may limit the size further.",
   },
   {
     q: "What does the validator tell me when JSON is invalid?",
@@ -25,7 +25,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "How does the diff compare two documents?",
-    a: "Structurally, not as text. Both documents are parsed first, so whitespace and the order of object keys never count as a difference. Each property is reported as added, removed or changed, and unchanged branches are folded away. Array items are compared by position.",
+    a: "JSONLens compares the structure of both documents. It ignores whitespace and key order, matches array items by position, and highlights additions, removals and changes. Unchanged sections are collapsed by default.",
   },
   {
     q: "How are nested objects converted to CSV?",
@@ -45,6 +45,6 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Are big numbers and key order preserved?",
-    a: "Key order is preserved unless you choose Sort keys. Numbers follow JavaScript rules, like in every browser: integers beyond 9,007,199,254,740,991 and decimals with more than about 17 significant digits lose precision when a document is re-formatted. The tree view and the validator do not change your text; only Format, Minify, Sort keys and Repair rewrite it.",
+    a: "Format and Minify change only whitespace. They preserve key order and every digit, including trailing zeros. Sort keys, repair and conversion work with JavaScript values, so large integers and long decimals can lose precision. Keep a copy of the original if every digit matters.",
   },
 ];

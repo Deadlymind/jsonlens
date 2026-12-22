@@ -99,6 +99,8 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
         return;
       }
       setText(res.text, true);
+      // Repair emits one strict JSON value, even for a stream of records.
+      if (op === "repair") setFileName((name) => name.replace(/\.(?:jsonc|json5|ndjson)$/i, ".json"));
       const changes = res.fixes;
       toast.success(notice((lang) => {
         const fixes = changes?.map((key) => t(key));
@@ -356,7 +358,7 @@ export function InspectPanel({ doc, indent, onIndent, onOpenInConvert }: Inspect
           ) : (
             <span className="text-muted-foreground">Waiting for a document</span>
           )}
-          <span translate="no" className="tabular ml-auto flex flex-wrap items-center gap-x-3 text-muted-foreground">
+          <span translate="no" className="tabular ms-auto flex flex-wrap items-center gap-x-3 text-muted-foreground">
             {status.phase === "valid" || status.phase === "invalid" ? <span>{sizeLabel(status.bytes)}</span> : null}
             {status.phase === "valid" ? (
               <>

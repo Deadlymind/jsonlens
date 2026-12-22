@@ -45,6 +45,8 @@ export async function copyText(text: string, what = "Copied"): Promise<boolean> 
 
 const MIME: Record<string, string> = {
   json: "application/json",
+  geojson: "application/geo+json",
+  ndjson: "application/x-ndjson",
   yaml: "application/yaml",
   yml: "application/yaml",
   csv: "text/csv",
@@ -53,7 +55,7 @@ const MIME: Record<string, string> = {
 };
 
 export function downloadText(text: string, filename: string) {
-  const ext = filename.split(".").pop() ?? "txt";
+  const ext = filename.split(".").pop()?.toLowerCase() ?? "txt";
   const blob = new Blob([text], { type: `${MIME[ext] ?? "text/plain"};charset=utf-8` });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

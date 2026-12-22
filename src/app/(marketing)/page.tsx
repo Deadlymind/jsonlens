@@ -24,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { faqs } from "@/lib/faq";
 import { siteConfig } from "@/lib/site";
+import { ViewerHeadline } from "@/components/site/viewer-headline";
 
 const features = [
   { icon: Braces, title: "Format & minify", text: "Pretty-print with 2 spaces, 4 spaces or tabs, minify to one line, or sort every key alphabetically." },
@@ -43,7 +44,7 @@ const features = [
 const steps = [
   { icon: ClipboardPaste, title: "Paste or drop", text: "Paste JSON, type it, or drop a file. It is checked as you go." },
   { icon: ListTree, title: "Explore", text: "Browse the tree, search, run a JSONPath query or compare with another version." },
-  { icon: Download, title: "Take it with you", text: "Copy or download formatted JSON, YAML, CSV or TypeScript types." },
+  { icon: Download, title: "Save the result", text: "Copy or download formatted JSON, YAML, CSV or TypeScript types." },
 ];
 
 type Tok = [cls: string, text: string];
@@ -160,12 +161,9 @@ export default function LandingPage() {
             <p className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 font-mono text-xs text-muted-foreground">
               <ShieldCheck className="size-3.5 text-brand" /> free · no sign-up · runs in your browser
             </p>
-            <h1 className="mt-6 text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
-              See what is really inside your <span className="text-brand">JSON</span>
-            </h1>
+            <ViewerHeadline />
             <p className="mx-auto mt-5 max-w-2xl text-lg text-pretty text-muted-foreground">
-              A fast viewer, formatter, validator, diff and converter in one tab. Paste an API response or drop a 50 MB
-              export: it is parsed on your device and never uploaded.
+              View, format, validate, compare and convert JSON in one tab. Paste an API response or drop a 50 MB file here. Your browser processes it on your device without uploading it.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Button asChild size="lg" className="h-11 bg-brand px-5 text-base text-brand-foreground hover:bg-brand/90">
@@ -208,7 +206,7 @@ export default function LandingPage() {
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
           <p className="font-mono text-sm font-medium text-brand">features</p>
           <h2 className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight text-balance">
-            Everything you reach for when a payload does not look right
+            Tools for finding and fixing JSON errors
           </h2>
           <div className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {features.map((f) => (
@@ -231,7 +229,7 @@ export default function LandingPage() {
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-20 sm:px-6 lg:grid-cols-2">
           <div>
             <p className="font-mono text-sm font-medium text-brand">validate &amp; repair</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance">It tells you where, and why</h2>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance">Find the error and see what caused it</h2>
             <p className="mt-4 text-muted-foreground">
               No more &ldquo;Unexpected token&rdquo; guessing games. JSONLens points at the exact line and column and explains the
               problem in plain words. If it is one of the usual suspects, one click repairs it.
@@ -289,7 +287,7 @@ export default function LandingPage() {
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.2fr]">
           <div>
             <p className="font-mono text-sm font-medium text-brand">privacy</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance">Safe for production payloads</h2>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance">Your data stays on your device</h2>
             <p className="mt-4 text-muted-foreground">
               API responses carry tokens, emails and customer records. JSONLens is a static site with no backend, so there is
               nowhere for that data to go.
@@ -303,8 +301,8 @@ export default function LandingPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             {[
               { icon: Lock, t: "Never uploaded", d: "Parsing, diffing and converting all happen in your tab." },
-              { icon: Zap, t: "Off the main thread", d: "A Web Worker does the heavy lifting, so the page never freezes." },
-              { icon: ShieldCheck, t: "No account", d: "Nothing to sign up for, nothing to leak." },
+              { icon: Zap, t: "Background processing", d: "A Web Worker handles large tasks in the background so you can keep using the page." },
+              { icon: ShieldCheck, t: "No account", d: "You can use every tool without creating an account." },
               { icon: Gauge, t: "Works offline", d: "Once loaded, it keeps working without a connection." },
             ].map((x) => (
               <div key={x.t} className="rounded-xl border bg-background p-5">

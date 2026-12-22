@@ -36,7 +36,8 @@ export function QueryPanel({ docVersion, valid }: QueryPanelProps) {
   useLocale();
   const [expression, setExpression] = useState("");
   const [submitted, setSubmitted] = useState("");
-  const [result, setResult] = useState<QueryResponse | null>(null);
+  const [response, setResponse] = useState<{ docVersion: number; submitted: string; result: QueryResponse } | null>(null);
+  const result = response?.docVersion === docVersion && response.submitted === submitted ? response.result : null;
   const [view, setView] = useState<"values" | "paths">("values");
 
   useEffect(() => {
@@ -45,10 +46,10 @@ export function QueryPanel({ docVersion, valid }: QueryPanelProps) {
     engine()
       .call("query", { expression: submitted })
       .then((res) => {
-        if (!cancelled) setResult(res);
+        if (!cancelled) setResponse({ docVersion, submitted, result: res });
       })
       .catch((err: Error) => {
-        if (!cancelled) setResult({ ok: false, message: err.message });
+        if (!cancelled) setResponse({ docVersion, submitted, result: { ok: false, message: err.message } });
       });
     return () => {
       cancelled = true;
@@ -58,7 +59,7 @@ export function QueryPanel({ docVersion, valid }: QueryPanelProps) {
   const run = (expr = expression) => {
     setExpression(expr);
     setSubmitted(expr);
-    if (expr.trim() === "") setResult(null);
+    if (expr.trim() === "") setResponse(null);
   };
 
   const output = result?.ok ? (view === "values" ? result.text : result.paths) : "";
@@ -128,9 +129,11 @@ export function QueryPanel({ docVersion, valid }: QueryPanelProps) {
             </span>
             <span translate="no" className="text-muted-foreground">
               {t("in {time} ms", { time: numberLabel(result.ms) })}
-              {shown < result.count ? " · " + t("showing the first {count}", { count: numberLabel(shown) }) : ""}
+              {shown < result.count ? " · " + (shown === 1
+                ? t("only the first match is shown")
+                : t("showing the first {count}", { count: numberLabel(shown) })) : ""}
             </span>
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ms-auto flex items-center gap-1">
               <div className="flex rounded-lg bg-muted p-0.5" role="group" aria-label="Result view">
                 {(["values", "paths"] as const).map((v) => (
                   <button

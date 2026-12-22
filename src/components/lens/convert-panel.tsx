@@ -41,14 +41,25 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
   const { from, to } = input;
   const text = useSampleText(input.text);
   const [options, setOptions] = useState<ConvertOptions>(defaultConvertOptions);
-  const [result, setResult] = useState<ConvertResult | null>(null);
+  const [converted, setConverted] = useState<{
+    text: string;
+    from: SourceFormat;
+    to: TargetFormat;
+    options: ConvertOptions;
+    result: ConvertResult;
+  } | null>(null);
+  // Never offer the previous file under a new extension while a conversion
+  // is pending, including when the language of a built-in example changes.
+  const result = converted && converted.text === text && converted.from === from && converted.to === to && converted.options === options
+    ? converted.result
+    : null;
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(() => {
       if (text.trim() === "") {
-        setResult(null);
+        setConverted(null);
         setBusy(false);
         return;
       }
@@ -56,10 +67,10 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
       engine()
         .call("convert", { text, from, to, options })
         .then((res) => {
-          if (!cancelled) setResult(res);
+          if (!cancelled) setConverted({ text, from, to, options, result: res });
         })
         .catch((err: Error) => {
-          if (!cancelled) setResult({ ok: false, error: { message: err.message } });
+          if (!cancelled) setConverted({ text, from, to, options, result: { ok: false, error: { message: err.message } } });
         })
         .finally(() => {
           if (!cancelled) setBusy(false);
@@ -106,7 +117,7 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
               Indent
             </Label>
             <Select value={indentValue} onValueChange={(v) => opt("indent", v as ConvertOptions["indent"])}>
-              <SelectTrigger id="cv-indent" size="sm" className="w-28">
+              <SelectTrigger id="cv-indent" size="sm" className="min-w-28">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -125,7 +136,7 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
                 Separator
               </Label>
               <Select value={options.delimiter} onValueChange={(v) => opt("delimiter", v as ConvertOptions["delimiter"])}>
-                <SelectTrigger id="cv-delim" size="sm" className="w-32">
+                <SelectTrigger id="cv-delim" size="sm" className="min-w-32">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -166,7 +177,7 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
         <Button
           variant="outline"
           size="sm"
-          className="ml-auto"
+          className="ms-auto"
           disabled={!canSwap}
           onClick={() => onInput({ text: output, from: to as SourceFormat, to: from })}
         >
@@ -203,7 +214,7 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
             <Button
               variant="ghost"
               size="icon-sm"
-              className="ml-auto"
+              className="ms-auto"
               aria-label="Clear input"
               disabled={text === ""}
               onClick={() => onInput({ text: "", from, to })}
@@ -226,7 +237,7 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
 
         <section aria-label="Output" className="flex min-h-0 min-w-0 flex-col">
           <div className="flex items-center gap-1 overflow-x-auto border-b px-2 py-1.5 [scrollbar-width:none]">
-            <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+            <ArrowRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
             <Select value={to} onValueChange={(v) => onInput({ ...input, to: v as TargetFormat })}>
               <SelectTrigger size="sm" className="w-32 font-medium" aria-label="Output format">
                 <SelectValue />
@@ -240,7 +251,7 @@ export function ConvertPanel({ input, onInput, getInspectText, onSendToInspect }
               </SelectContent>
             </Select>
             {busy ? <Loader2 className="size-3.5 animate-spin text-muted-foreground" /> : null}
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ms-auto flex items-center gap-1">
               {to === "json" ? (
                 <Button variant="ghost" size="sm" disabled={!output} onClick={() => onSendToInspect(output)}>
                   <SquareArrowOutUpRight /> Open in Inspect

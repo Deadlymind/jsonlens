@@ -32,7 +32,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "Cookies and local storage",
     body: [
-      "JSONLens does not use tracking or advertising cookies. It keeps three things in your browser's local storage, on your device only: your light or dark theme, your preferred indentation, and, unless you turn it off, the last document you had open in the viewer so it is still there when you return.",
+      "JSONLens uses no tracking or advertising cookies. Your browser stores your language, theme and indentation preferences on this device. It also saves the last document you opened in the viewer unless you turn this off.",
       "Documents larger than about 1.5 MB are never saved. The Clear button removes the saved document, and the settings menu in the viewer has a switch that stops JSONLens from remembering your input at all. You can also clear everything from your browser settings.",
     ],
   },
@@ -59,12 +59,11 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
       <p className="font-mono text-sm font-medium text-brand">privacy</p>
       <h1 className="mt-2 text-4xl font-semibold tracking-tight">Privacy policy</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 18, 2026</p>
+      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 22, 2026</p>
       <div className="mt-8 flex items-start gap-3 rounded-2xl border border-brand/30 bg-brand-soft/60 p-5">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand" />
         <p className="text-[15px]">
-          <strong>Your JSON stays on your device.</strong> JSONLens has no backend: it cannot see, store or share your
-          data.
+          <strong>Your JSON stays on your device.</strong> Your browser processes the document locally. If you save your last input, the copy stays in this browser.
         </p>
       </div>
       <div className="mt-10 space-y-10">

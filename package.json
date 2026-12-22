@@ -8,7 +8,8 @@
     "start": "npx serve@latest out",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "check": "npm run lint && npm run typecheck && npm run build"
+    "check": "npm run lint && npm run typecheck && npm run build",
+    "postbuild": "node scripts/social.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
