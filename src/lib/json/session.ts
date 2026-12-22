@@ -32,7 +32,7 @@ import {
 } from "./scan";
 import { checkDocument, inferSchema, ruleNode, type Checked, type Fault, type InferOptions } from "./schema";
 import { nextFound, search } from "./search";
-import { arrange, cellText, cellsOf, csvText, readTable, summarise, tablesIn, writeCsv, type Column, type CsvOptions, type Summary as ColumnSummary, type TableModel, type View } from "./table";
+import { arrange, cellText, cellsOf, readTable, summarise, tablesIn, writeCsv, type Column, type CsvOptions, type Summary as ColumnSummary, type TableModel, type View } from "./table";
 import { TreeRows, type Carry, type TreeRow } from "./tree-rows";
 import { GROUP, blockOf, layoutMap, mixOf, wholePlace, type MapLayout, type MapOptions, type Mix, type Place } from "./treemap";
 import { toTypes } from "./types-write";

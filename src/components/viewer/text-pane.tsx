@@ -1,10 +1,10 @@
 "use client";
 import { ALargeSmall, ArrowDownAZ, Copy, Ellipsis, List, ListX, Minimize, Quote, ReplaceAll, WrapText } from "lucide-react";
-import { useEffect, useEffectEvent, useMemo, useRef } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { TextHandle } from "@/components/editor/document-editor";
 import { CodeLines } from "@/components/ui/code-lines";
 import { Menu, MenuItem } from "@/components/ui/menu";
-import { useLate } from "@/components/ui/use-late";
 import { t } from "@/i18n";
 import { copy } from "@/kit";
 import { setPreferences, type Preferences } from "@/lib/preferences";
@@ -13,8 +13,6 @@ import { useLocale } from "@/use-locale";
 import { escapeText, layOut, relist } from "./actions";
 import { stampOf, useAnswer, useDesk } from "./desk";
 import { Pane, type PaneName } from "./pane";
-
-const loadEditor = () => import("@/components/editor/document-editor").then((part) => part.default);
 
 const INDENTS: readonly [Preferences["indent"], string][] = [
   ["2", "2 spaces"],
@@ -43,6 +41,8 @@ function Still() {
     </pre>
   );
 }
+
+const DocumentEditor = dynamic(() => import("@/components/editor/document-editor"), { ssr: false, loading: Still });
 
 function Layout({ onSearch }: { onSearch: () => void }) {
   const { doc } = useDesk();
@@ -101,19 +101,19 @@ export function TextPane({ jump, onJumped, only, onOnly }: { jump: { offset: num
   const { doc } = useDesk();
   const lang = useLocale();
   const { indent, wrap } = usePreferences();
-  const Editor = useLate(loadEditor);
-  const editor = useRef<TextHandle>(null);
+  // The editor arrives a moment after the page. Until then nobody can be sent to a place in it.
+  const [editor, setEditor] = useState<TextHandle | null>(null);
   const manner = useMemo(
     () => ({ lang, label: t("JSON text"), notation: "json" as const, wrap, unit: UNITS[indent], hint: t("Paste JSON here, type it, or drop a file anywhere on this page.") }),
     [lang, wrap, indent],
   );
   const follow = useEffectEvent((offset: number) => {
-    editor.current?.focusAt(offset);
+    editor?.focusAt(offset);
     onJumped();
   });
   useEffect(() => {
-    if (jump && Editor) follow(jump.offset);
-  }, [jump, Editor]);
+    if (jump && editor) follow(jump.offset);
+  }, [jump, editor]);
 
   return (
     <Pane
@@ -129,11 +129,11 @@ export function TextPane({ jump, onJumped, only, onOnly }: { jump: { offset: num
           <button type="button" className="icon-btn" aria-label="Copy the document" title="Copy the document" onClick={() => void copy(doc.text, t("Document copied"))}>
             <Copy size={17} aria-hidden="true" />
           </button>
-          <Layout onSearch={() => editor.current?.showSearch()} />
+          <Layout onSearch={() => editor?.showSearch()} />
         </>
       }
     >
-      {Editor ? <Editor doc={doc} manner={manner} ref={editor} /> : <Still />}
+      <DocumentEditor doc={doc} manner={manner} ref={setEditor} />
     </Pane>
   );
 }

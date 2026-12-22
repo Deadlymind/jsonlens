@@ -27,6 +27,13 @@ const HEAD = 72;
 
 const toneOf = (kind: number) => (kind === TEXT ? "t-text" : kind === NUMBER ? "t-number" : kind === NULL ? "t-null" : kind > NUMBER ? "t-bool" : kind < 0 ? "none" : "t-mark");
 
+/** Scroll sideways just far enough to see a column, which must not hide behind the names of the rows. */
+function revealColumn(grid: HTMLElement | null, start: number, width: number) {
+  if (!grid) return;
+  if (start - LABEL < grid.scrollLeft) grid.scrollLeft = start - LABEL;
+  else if (start + width > grid.scrollLeft + grid.clientWidth) grid.scrollLeft = start + width - grid.clientWidth;
+}
+
 interface Spot {
   row: number;
   column: number;
@@ -159,11 +166,7 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
   const at: Spot = { row: where?.row ?? -1, column: where && where.column >= 0 ? shown.indexOf(where.column) : -1 };
   const reveal = (row: number, column: number) => {
     show(row);
-    const grid = box.current;
-    if (!grid || column < 0) return;
-    const start = starts[column] ?? 0;
-    if (start - LABEL < grid.scrollLeft) grid.scrollLeft = start - LABEL;
-    else if (start + widths[column] > grid.scrollLeft + grid.clientWidth) grid.scrollLeft = start + widths[column] - grid.clientWidth;
+    if (column >= 0) revealColumn(box.current, starts[column] ?? 0, widths[column] ?? 0);
   };
   const follow = useEffectEvent(() => {
     if (at.row >= 0 && chosen.by !== "table") reveal(at.row, at.column);

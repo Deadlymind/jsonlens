@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { REST } from "@/components/home/sheets";
 import { t } from "@/i18n";
 import { copy, useCommands, type Command } from "@/kit";

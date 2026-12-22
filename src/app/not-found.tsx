@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LensFace } from "@/components/home/lens";
+import { LensFace } from "@/components/map/lens";
 import { Footer } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { excerpt } from "@/lib/json/write";

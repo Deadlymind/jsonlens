@@ -32,10 +32,14 @@ export default function DocumentEditor({ doc, manner, ref }: { doc: JsonDocument
 
   useEffect(() => link.current?.setManner(manner), [manner]);
 
-  useImperativeHandle(ref, () => ({
-    focusAt: (offset) => link.current?.focusAt(offset),
-    showSearch: () => link.current?.showSearch(),
-  }));
+  useImperativeHandle(
+    ref,
+    () => ({
+      focusAt: (offset) => link.current?.focusAt(offset),
+      showSearch: () => link.current?.showSearch(),
+    }),
+    [],
+  );
 
   return (
     <>

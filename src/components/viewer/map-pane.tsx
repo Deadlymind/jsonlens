@@ -22,7 +22,6 @@ import { ValueItems } from "./value-menu";
 
 /** The first map is drawn before anybody knows how much room there is, and stretched to fit. */
 const FIRST = { width: 640, height: 720 };
-const NO_MARKS: number[] = [];
 
 const keyOf = (zoom: Zoom | null) => (zoom ? JSON.stringify([zoom.path, zoom.run]) : "");
 const samePlace = (a: Place, b: Place) => a.node === b.node && a.from === b.from && a.to === b.to;
