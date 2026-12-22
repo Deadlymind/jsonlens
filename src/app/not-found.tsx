@@ -1,36 +1,44 @@
-import { LanguageMenu } from "./language";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { LogoMark } from "@/components/site/logo";
+import { LensFace } from "@/components/home/lens";
+import { Footer } from "@/components/site/footer";
+import { Header } from "@/components/site/header";
+import { excerpt } from "@/lib/json/write";
+import { NULL, scan } from "@/lib/json/scan";
+import { site } from "@/lib/site";
+import "@/styles/lens.css";
+import "@/styles/words.css";
 
-export const metadata = {
-  title: { absolute: "Page not found · JSONLens" },
+export const metadata: Metadata = {
+  title: { absolute: `Page not found | ${site.name}` },
   robots: { index: false },
 };
+
+const nothing = { ...excerpt(scan("null"), 0), node: 0, from: 0, to: 0, path: ["this", "page"], kind: NULL, bytes: 4, count: 0, share: 0, picture: null };
+
+/** An empty stretch of the map, and a lens with nothing under it. */
 export default function NotFound() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-24 text-center">
-      <LogoMark className="size-10" />
-      <div>
-        <p className="text-sm font-medium text-brand">404</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-          This page could not be found
-        </h1>
-        <p className="mt-2 text-muted-foreground">
-          The link may be broken, or the page may have moved.
-        </p>
-      </div>
-      <div className="flex gap-3">
-        <Button asChild variant="outline">
-          <Link href="/">Home</Link>
-        </Button>
-        <Button asChild>
-          <Link href="/viewer/">Open the viewer</Link>
-        </Button>
-      </div>
-      <div className="ld-missing">
-        <LanguageMenu />
-      </div>
-    </main>
+    <>
+      <Header />
+      <main id="content" className="words lost">
+        <div>
+          <h1>This page could not be found</h1>
+          <p>The link may be broken, or the page may have moved.</p>
+          <div className="lost-buttons">
+            <Link className="btn main" href="/viewer/">
+              Open the viewer
+            </Link>
+            <Link className="btn" href="/">
+              Home
+            </Link>
+          </div>
+        </div>
+        <div className="lost-lens" aria-hidden="true">
+          <LensFace seen={{ kind: "value", peek: nothing }} />
+        </div>
+      </main>
+      <Footer />
+    </>
   );
 }

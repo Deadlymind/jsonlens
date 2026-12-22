@@ -1,0 +1,83 @@
+/* Pages that are read: questions, privacy, nothing found. */
+.words {
+  padding: clamp(32px, 5vw, 72px) var(--side) clamp(56px, 8vw, 110px);
+}
+.words h1 {
+  max-width: 16em;
+  font-size: clamp(32px, 4.7vw, 66px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+}
+.words > h1 + p {
+  margin-top: 16px;
+  color: var(--ink-2);
+}
+.word-rows {
+  margin-top: clamp(32px, 4vw, 56px);
+  border-top: 1.5px solid var(--ink);
+}
+.word-rows section {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: 8px clamp(24px, 4vw, 64px);
+  padding: 24px 0 26px;
+  border-bottom: 1px solid var(--line);
+}
+.word-rows h2 {
+  font: 650 20px/1.35 var(--body);
+  letter-spacing: normal;
+}
+.word-rows p {
+  max-width: 44em;
+}
+.word-rows p + p,
+.word-rows .btn {
+  margin-top: 12px;
+}
+.words-end {
+  margin-top: 36px;
+}
+
+.lost {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
+  align-items: center;
+  gap: 40px;
+  min-height: calc(100svh - 170px);
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 124px 124px;
+}
+.lost p {
+  margin-top: 18px;
+}
+.lost-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+}
+.lost .btn:not(.main) {
+  background: var(--ground);
+}
+.lost-lens {
+  --d: min(420px, 78vw);
+  position: relative;
+  justify-self: center;
+  width: var(--d);
+  height: var(--d);
+}
+.lost-lens .lens-code {
+  width: auto;
+  font-size: calc(var(--d) * 0.13);
+  line-height: 1.2;
+}
+
+@media (max-width: 759px) {
+  .word-rows section,
+  .lost {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lost-lens {
+    --d: min(300px, 78vw);
+  }
+}

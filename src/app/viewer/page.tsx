@@ -1,13 +1,21 @@
 import type { Metadata } from "next";
-import { Workspace } from "@/components/lens/workspace";
+import { Footer } from "@/components/site/footer";
+import { Header } from "@/components/site/header";
 
 export const metadata: Metadata = {
-  title: "Viewer — format, validate, query, diff and convert JSON",
-  description:
-    "Paste or open a JSON document and explore it in your browser: format, validate, repair, browse the tree, search, run JSONPath queries, compare two documents and convert to YAML, CSV or TypeScript.",
+  title: "Viewer",
+  description: "Open a JSON document and work on it as text, tree, table and map.",
   alternates: { canonical: "/viewer/" },
 };
 
 export default function ViewerPage() {
-  return <Workspace />;
+  return (
+    <>
+      <Header />
+      <main id="content">
+        <h1>Viewer</h1>
+      </main>
+      <Footer />
+    </>
+  );
 }

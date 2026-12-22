@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { siteConfig } from "@/lib/site";
+import { site } from "@/lib/site";
 
 export const dynamic = "force-static";
 
@@ -12,7 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
   const lastModified = new Date();
   return pages.map((p) => ({
-    url: `${siteConfig.url}${p.path}`,
+    url: `${site.url}${p.path}`,
     lastModified,
     changeFrequency: p.changeFrequency,
     priority: p.priority,

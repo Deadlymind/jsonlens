@@ -1,0 +1,101 @@
+/* The face of the lens: glass, ring, and what is written along the rim. The size comes from --d. */
+.lens-rim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lens-edge {
+  fill: var(--glass);
+  stroke: var(--ground);
+  stroke-width: 4;
+}
+.lens-ring {
+  fill: none;
+  stroke: var(--rim);
+  stroke-width: 28;
+}
+.held .lens-ring {
+  stroke: var(--accent);
+}
+.lens-rim text {
+  fill: var(--on-rim);
+}
+.held .lens-rim text {
+  fill: var(--on-accent);
+}
+.on-fault .lens-ring {
+  stroke: var(--fault);
+}
+.on-fault .lens-rim text {
+  fill: var(--on-accent);
+}
+.lens-path {
+  font: 650 13px var(--data);
+  font-stretch: 75%;
+  direction: ltr;
+}
+.lens-facts {
+  font: 650 14.5px var(--body);
+}
+.lens-glass {
+  position: absolute;
+  inset: 9%;
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  overflow: hidden;
+  direction: ltr;
+  text-align: left;
+}
+.lens-code {
+  width: calc(var(--d) * 0.73);
+  font-size: calc(var(--d) * 0.0355);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lens-code .code-line {
+  padding-inline-start: 2ch;
+  text-indent: -2ch;
+}
+.lens-picture {
+  width: calc(var(--d) * 0.82);
+  height: calc(var(--d) * 0.82);
+  max-width: none;
+  object-fit: cover;
+}
+.lens-code.fault {
+  width: calc(var(--d) * 0.82);
+  white-space: pre;
+  line-height: 2.1;
+}
+.lens-code.fault > div {
+  display: flex;
+  gap: 1.5ch;
+  overflow: hidden;
+}
+.lens-code.fault i {
+  flex: none;
+  width: 5ch;
+  color: var(--ink-2);
+  font-style: normal;
+  text-align: end;
+}
+.lens-code.fault span {
+  position: relative;
+}
+.lens-code.fault .code-line {
+  padding: 0;
+  text-indent: 0;
+}
+.fault-line {
+  background: var(--fault-soft);
+}
+.fault-line b {
+  position: absolute;
+  bottom: 0;
+  width: 1ch;
+  height: 3px;
+  background: var(--fault);
+}
