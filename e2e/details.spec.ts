@@ -1,4 +1,5 @@
 // Details of the workspace, and every page at sizes and in languages where things get tight.
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { overflow, shoot, sizes } from "./site";
 import { CREW, VIEWER, chosen, file, open, path, picture, savedDocument, serious, start, status, text, tree } from "./workspace";
@@ -129,7 +130,7 @@ for (const [width, height] of [[1024, 768], [360, 740]] as const) {
   });
 }
 
-for (const lang of ["de", "ar", "ru"]) {
+for (const lang of ["de", "ar", "ru", "bn"]) {
   test(`the pages around the workspace in ${lang}`, async ({ page }) => {
     for (const size of ["desktop", "tablet", "phone"] as const) {
       await page.setViewportSize(sizes[size]);
@@ -144,6 +145,35 @@ for (const lang of ["de", "ar", "ru"]) {
     }
   });
 }
+
+test("the picture for shared links has the letters of every language", async ({ page }) => {
+  test.slow();
+  const card = readFileSync("e2e/social-card.html", "utf8").replaceAll("{{name}}", "JSONLens");
+  const lines: Record<string, string> = JSON.parse(readFileSync("public/social/copy.json", "utf8"));
+  const inside = await page.context().newCDPSession(page);
+  await inside.send("DOM.enable");
+  await inside.send("CSS.enable");
+  /** What draws the line, apart from the typefaces that the site brings along. A letter that nothing has becomes an empty box of one of these. */
+  const strangers = async () => {
+    const { root } = await inside.send("DOM.getDocument", { depth: 0 });
+    const { nodeId } = await inside.send("DOM.querySelector", { nodeId: root.nodeId, selector: ".card-text" });
+    const { fonts } = await inside.send("CSS.getPlatformFontsForNode", { nodeId });
+    return fonts.length ? fonts.filter((font) => !font.isCustomFont).map((font) => `${font.familyName}: ${font.glyphCount}`) : ["nothing is drawn"];
+  };
+  for (const [lang, line] of Object.entries(lines)) {
+    // These three are drawn with the typefaces of the computer.
+    if (["ja", "ko", "zh"].includes(lang)) continue;
+    await start(page, `/?lang=${lang}`);
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    await page.evaluate((markup) => {
+      const frame = document.createElement("div");
+      frame.setAttribute("translate", "no");
+      frame.innerHTML = markup;
+      document.body.append(frame);
+    }, card.replaceAll("{{text}}", line));
+    await expect.poll(strangers, { message: lang }).toEqual([]);
+  }
+});
 
 test("data runs from left to right on a page that runs from right to left", async ({ page }) => {
   await start(page, `${VIEWER}?tab=diff&lang=ar`);

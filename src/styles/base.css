@@ -79,6 +79,11 @@
 html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="ko"], [lang="zh"], [lang="vi"]) {
   --display: var(--body);
 }
+/* Neither typeface has the letters of these four languages, but the site brings some along. They come first: the stand-in for a typeface that is still loading is Arial, which has some of them too. */
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) {
+  --body: "Loadout Script", var(--font-hanken), system-ui, sans-serif;
+  --data: "Loadout Script", var(--font-martian), ui-monospace, Consolas, monospace;
+}
 
 .dark {
   color-scheme: dark;

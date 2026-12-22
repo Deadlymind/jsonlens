@@ -415,7 +415,7 @@ test.describe("on a phone", () => {
   });
 });
 
-for (const [lang, size] of [["de", "desktop"], ["ar", "desktop"], ["de", "phone"], ["ar", "phone"]] as const) {
+for (const [lang, size] of [["de", "desktop"], ["ar", "desktop"], ["de", "phone"], ["ar", "phone"], ["hi", "phone"]] as const) {
   test(`${lang} on a ${size}`, async ({ page }) => {
     await page.setViewportSize(sizes[size]);
     await start(page, `${VIEWER}?lang=${lang}`);
