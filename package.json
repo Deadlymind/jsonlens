@@ -8,8 +8,10 @@
     "start": "npx serve@latest out",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "check": "npm run lint && npm run typecheck && npm run build",
-    "postbuild": "node scripts/social.mjs"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "postbuild": "node scripts/social.mjs && node scripts/offline.mjs",
+    "test": "vitest run src",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
@@ -36,14 +38,17 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "26.6.12",
     "@types/papaparse": "^5.5.3",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "5.1.2"
   }
 }
