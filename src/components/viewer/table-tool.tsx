@@ -52,23 +52,25 @@ function Share({ column: { kinds, filled }, rows }: { column: Column; rows: numb
 }
 
 /** Totals of the column with the selected cell. */
-function ColumnFacts({ stamp, column, name }: { stamp: object | null; column: number; name: string }) {
+function ColumnFacts({ stamp, list, column, name }: { stamp: object | null; list: string; column: number; name: string }) {
   const { doc } = useDesk();
   const input = useMemo((): [{ column: number }] => [{ column }], [column]);
-  const facts = useAnswer(doc.engine, stamp, "columnSummary", input);
-  if (!facts) return null;
-  const { filled, empty, numbers, least, most, sum } = facts;
+  const facts = useAnswer(doc.engine, stamp, "columnSummary", input, `${list} ${column}`);
   return (
     <p className="table-facts" data-user-content="">
       <strong className="data">{name}</strong>
-      <span>{t("{count} filled", { count: numberLabel(filled) })}</span>
-      <span>{t("{count} empty", { count: numberLabel(empty) })}</span>
-      {numbers ? (
+      {facts ? (
         <>
-          <span>{t("smallest {value}", { value: exactLabel(least) })}</span>
-          <span>{t("largest {value}", { value: exactLabel(most) })}</span>
-          <span>{t("average {value}", { value: roundLabel(Number(sum) / numbers) })}</span>
-          <span>{t("sum {value}", { value: exactLabel(sum) })}</span>
+          <span>{t("{count} filled", { count: numberLabel(facts.filled) })}</span>
+          <span>{t("{count} empty", { count: numberLabel(facts.empty) })}</span>
+        </>
+      ) : null}
+      {facts?.numbers ? (
+        <>
+          <span>{t("smallest {value}", { value: exactLabel(facts.least) })}</span>
+          <span>{t("largest {value}", { value: exactLabel(facts.most) })}</span>
+          <span>{t("average {value}", { value: roundLabel(Number(facts.sum) / facts.numbers) })}</span>
+          <span>{t("sum {value}", { value: exactLabel(facts.sum) })}</span>
         </>
       ) : null}
     </p>
@@ -117,7 +119,7 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
   // ---- what is on screen ----
   const rowsInput = useMemo((): [{ from: number; to: number; columns: number[] }] => [{ from, to, columns: shown }], [from, to, shown]);
   const stamp = stampOf(state) && info ? info : null;
-  const rows = useAnswer(doc.engine, stamp, "tableRows", rowsInput) ?? [];
+  const rows = useAnswer(doc.engine, stamp, "tableRows", info ? rowsInput : null, place) ?? [];
   // The first rows decide how many letters a column has room for. It keeps that width while somebody sorts and filters.
   const [wants, setWants] = useState<{ of: string; list: { name: number; cell: number }[] } | null>(null);
   if (info && rows.length && wants?.of !== `${place} ${shown.join()}`) {
@@ -298,7 +300,7 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
   if (!choices.length && !info) {
     return (
       <div className="panes table-tool">
-        <p className="pane-empty">{summary?.empty ? "Paste or open a document first." : "There is no list in this document, so there is nothing to show as a table."}</p>
+        <p className="pane-empty">{!table.known ? "Reading the document…" : summary?.empty ? "Paste or open a document first." : "There is no list in this document, so there is nothing to show as a table."}</p>
       </div>
     );
   }
@@ -429,7 +431,7 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
       {filtering ? (
         <p className="table-facts">Words, =exactly, !=anything else, !without, &gt;10, &lt;=2026-01-01, = for empty</p>
       ) : info && filled >= 0 ? (
-        <ColumnFacts stamp={stamp} column={filled} name={info.columns[filled]?.key || t("value")} />
+        <ColumnFacts stamp={stamp} list={place} column={filled} name={info.columns[filled]?.key || t("value")} />
       ) : (
         <p className="table-facts">Choose a cell to see the totals of its column. Double-click it to change it.</p>
       )}

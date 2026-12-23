@@ -16,6 +16,8 @@ export interface TableChoice {
 }
 
 export interface TableData {
+  /** Whether it is known which lists there are. A long document has to be read first. */
+  known: boolean;
   info: TableInfo | null;
   /** Lists in the document that make sense as a table. */
   choices: TableChoice[];
@@ -33,7 +35,7 @@ const NOTHING: [] = [];
 export function useTable(doc: JsonDocument, view: TableView, active: boolean): TableData {
   const state = useDocument(doc);
   const stamp = active ? stampOf(state) : null;
-  const found = useAnswer(doc.engine, stamp, "tables", active && state.summary ? NOTHING : null);
+  const found = useAnswer(doc.engine, stamp, "tables", state.summary ? NOTHING : null);
   const { selection } = state;
 
   const source = useMemo(() => {
@@ -53,9 +55,9 @@ export function useTable(doc: JsonDocument, view: TableView, active: boolean): T
 
   const { sort, filters, hidden } = view;
   const input = useMemo((): [{ source: number; view: { sort: TableView["sort"]; filters: Record<string, string> } }] => [{ source, view: { sort, filters } }], [source, sort, filters]);
-  const info = useAnswer(doc.engine, stamp, "openTable", active && source >= 0 ? input : null);
+  const info = useAnswer(doc.engine, stamp, "openTable", source >= 0 ? input : null);
   const shown = useMemo(() => (info ? info.columns.flatMap(({ key }, k) => (hidden.includes(key) ? [] : [k])) : []), [info, hidden]);
   const choices = useMemo(() => (found ?? []).map(({ node, path, count }) => ({ node, path, count, key: JSON.stringify(path) })), [found]);
   const last = info?.path.at(-1);
-  return { info, choices, shown, hidden, name: last === undefined ? state.name.replace(/\.[a-z0-9]+$/i, "") : typeof last === "string" ? last : t("table") };
+  return { known: found !== null, info, choices, shown, hidden, name: last === undefined ? state.name.replace(/\.[a-z0-9]+$/i, "") : typeof last === "string" ? last : t("table") };
 }

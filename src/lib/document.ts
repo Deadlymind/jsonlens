@@ -159,13 +159,20 @@ export class JsonDocument {
     for (const listener of this.listeners) listener();
   }
 
-  /** From now on something is going on. What is known about a document that is gone must not stay for long. */
-  private start(what: "reading" | "changing", another = false) {
+  /** From now on something is going on. When it takes longer than a moment, the page says so. */
+  private start(what: "reading" | "changing") {
     if (this.clock) clearTimeout(this.clock);
     this.clock = setTimeout(() => {
       this.clock = null;
-      this.set(another ? { slow: what, summary: null, selection: null, rows: 0 } : { slow: what });
+      this.set({ slow: what });
     }, MOMENT);
+  }
+
+  /** Another document is being read. What is known about the one before must not stand under its name. */
+  private startOver() {
+    this.done();
+    // Here on the page the answers are there before the next picture.
+    if (!this.engine.near) this.set({ slow: "reading", summary: null, selection: null, rows: 0 });
   }
 
   private done(): null {
@@ -181,7 +188,10 @@ export class JsonDocument {
       return await work();
     } finally {
       this.done();
-      if (this.state.slow === "changing") this.set({ slow: null });
+      // The change itself comes right behind this and has to be read. The page goes on saying so without a gap.
+      setTimeout(() => {
+        if (this.state.slow === "changing" && !this.state.reading && !this.clock) this.set({ slow: null });
+      });
     }
   }
 
@@ -231,7 +241,7 @@ export class JsonDocument {
     this.trail = [];
     this.announce = "load";
     this.tell([{ from: 0, to: old.length, insert: text }], "load");
-    this.start("reading", true);
+    this.startOver();
     this.set({ version, length: text.length, name, reading: true, touched: false, finding: null, ...this.steps() });
     this.plan(0);
     await this.settled();
@@ -246,7 +256,7 @@ export class JsonDocument {
     this.engine.open(text, this.meta.hint, version).catch(() => undefined);
     this.announce = "load";
     this.tell([{ from: 0, to: old.length, insert: text }], "load");
-    this.start("reading", true);
+    this.startOver();
     this.set({ version, length: text.length, name: this.meta.name, reading: true, touched, finding: null, ...this.steps() });
     this.plan(0, path);
   }

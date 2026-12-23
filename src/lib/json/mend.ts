@@ -77,6 +77,10 @@ const CLOSING: Record<string, string> = { '"': '"', "'": "'", "`": "`", "\u201C"
 const ODD_SPACE = /[\uFEFF\u00A0\u0085\u2000-\u200D\u2028\u2029\u202F\u2060\u3000\v\f]/;
 const NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?([eE][-+]?\d+)?$/;
 const LOOSE_NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+/** A value that is right as it is, together with what may follow. In an object a digit behind the comma is a decimal comma. */
+const PLAIN_WORD = String.raw`(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?|true|false|null)`;
+const PLAIN_IN_LIST = new RegExp(String.raw`${PLAIN_WORD}(?=[ \t\n\r]*[,}\]])`, "y");
+const PLAIN_IN_OBJECT = new RegExp(String.raw`${PLAIN_WORD}(?=[ \t\n\r]*(?:[}\]]|,[ \t\n\r]*["{[]))`, "y");
 const LITERALS = new Map([
   ...["true", "True", "TRUE"].map((word) => [word, "true"] as const),
   ...["false", "False", "FALSE"].map((word) => [word, "false"] as const),
@@ -141,6 +145,8 @@ export function mend(text: string): Mended {
 
   const skip = () => {
     for (;;) {
+      const code = text.charCodeAt(i);
+      if ((code > 47 && code < 127) || code === 34 || code === 44 || code === 45) return;
       const c = text[i];
       if (c === undefined) return;
       if (c === " " || c === "\n" || c === "\r" || c === "\t") i++;
@@ -303,9 +309,37 @@ export function mend(text: string): Mended {
     }
   };
 
+  /** The offset behind a text that is right as it is and ends where it seems to, or -1 when it needs a closer look. */
+  const plainText = (isName: boolean): number => {
+    let at = i + 1;
+    for (let c = text.charCodeAt(at); c !== 34; c = text.charCodeAt(++at)) {
+      // A backslash, a control character, or the end of the document.
+      if (c === 92 || !(c > 31)) return -1;
+    }
+    const end = at + 1;
+    /** What stands behind this place, apart from spaces and line breaks. */
+    const next = (): number => {
+      for (;;) {
+        const c = text.charCodeAt(++at);
+        if (c !== 32 && c !== 10 && c !== 13 && c !== 9) return c;
+      }
+    };
+    const behind = next();
+    if (isName) return behind === 58 ? end : -1;
+    if (behind === 125 || behind === 93) return end;
+    if (behind !== 44) return -1;
+    const after = next();
+    return after === 34 || after === 123 || after === 91 ? end : -1;
+  };
+
   /** A text, or several with a plus between them as in a program. It is only patched when it is not proper JSON. */
   const quoted = (isName: boolean): void => {
     const start = i;
+    const plain = text[i] === '"' ? plainText(isName) : -1;
+    if (plain >= 0) {
+      i = plain;
+      return;
+    }
     let { json, what } = readText(isName);
     for (;;) {
       const plus = isName ? null : /^\s*\+\s*(?=["'`])/.exec(text.slice(i, i + 200));
@@ -361,6 +395,13 @@ export function mend(text: string): Mended {
       return;
     }
     if (c in CLOSING) return quoted(false);
+    // Most values of a long document are right, and need none of the questions below.
+    const plain = open.at(-1) === "{" ? PLAIN_IN_OBJECT : PLAIN_IN_LIST;
+    plain.lastIndex = i;
+    if (plain.test(text)) {
+      i = plain.lastIndex;
+      return;
+    }
     if (/^[urbURB]{1,2}["']/.test(text.slice(i, i + 3))) {
       const prefix = text[i + 1] === '"' || text[i + 1] === "'" ? 1 : 2;
       fix(AROUND, i, i + prefix, "");
@@ -708,11 +749,12 @@ export function mend(text: string): Mended {
   if (fault) throw fail(fault.said, Math.min(fault.offset, n));
 
   let line = 1;
-  let counted = 0;
+  // Looked for once and kept: a long document without line breaks would be read to its end for every place.
+  let ending = mended.indexOf("\n");
   for (const { what: kinds, from, to, was } of places) {
-    for (let at = mended.indexOf("\n", counted); at !== -1 && at < from; at = mended.indexOf("\n", at + 1)) {
+    while (ending !== -1 && ending < from) {
       line++;
-      counted = at + 1;
+      ending = mended.indexOf("\n", ending + 1);
     }
     for (const what of kinds) {
       const entry = fixes.get(what) ?? { what, guess: GUESSES.has(what), count: 0, places: [] };

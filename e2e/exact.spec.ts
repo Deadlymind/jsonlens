@@ -180,18 +180,24 @@ test("find and replace reach the whole of a long text", async ({ page }) => {
   expect(now === whole.replaceAll("Stubborn Gull", "Skua")).toBe(true);
 });
 
-test("a long file never stands beside the tree of the one before", async ({ page }) => {
+test("a long file never stands beside what is known about the one before", async ({ page }) => {
   test.slow();
   await start(page);
   await open(page, file("crew.json", CREW));
   await expect(tree(page)).toContainText("Second Try");
-  // What the tree says, from one picture to the next.
+  // What stands around the new text, from one picture to the next.
   await page.evaluate(() => {
     const said = new Set<string>();
     Object.assign(window, { said });
+    const words = (place: string) => document.querySelector(place)?.textContent ?? "";
+    const before = { legend: words(".legend"), facts: words(".status ul") };
     const look = () => {
-      const pane = document.querySelector('.pane[data-part="tree"]');
-      said.add([pane?.querySelector("[role=treeitem]") ? "rows" : "no rows", pane?.querySelector(".pane-empty")?.textContent ?? ""].join(": "));
+      if (words(".cm-content").includes("Stubborn Gull") || words(".table-tool")) {
+        if (words('.pane[data-part="tree"]').includes("Second Try")) said.add("the old tree");
+        if (words(".legend") === before.legend) said.add("the old map");
+        if (words(".status ul") === before.facts) said.add("the old facts");
+        for (const one of document.querySelectorAll('.pane[data-part="tree"] .pane-empty, .table-tool .pane-empty')) said.add(one.textContent ?? "");
+      }
       requestAnimationFrame(look);
     };
     look();
@@ -199,7 +205,10 @@ test("a long file never stands beside the tree of the one before", async ({ page
   await open(page, file("boats.json", `[${'{"boat": "Stubborn Gull", "seats": 48, "days": [true, false, true]},'.repeat(400_000)}{"boat": "Maybe"}]`));
   await expect(tree(page)).toContainText("400,001", { timeout: 40_000 });
   await expect(tree(page)).not.toContainText("Second Try");
-  expect(await page.evaluate(() => [...(window as unknown as { said: Set<string> }).said])).toContain("no rows: Reading the document…");
+  // The table has to look through the document as well before it can say what is in it.
+  await page.getByRole("tab", { name: "Table" }).click();
+  await expect(page.getByRole("grid", { name: "Table" })).toContainText("Stubborn Gull", { timeout: 40_000 });
+  expect(await page.evaluate(() => [...(window as unknown as { said: Set<string> }).said])).toEqual(["Reading the document…"]);
 });
 
 test("a query that is none yet says why, and the list of keys knows the tree and the map", async ({ page }) => {

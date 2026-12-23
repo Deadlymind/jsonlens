@@ -203,6 +203,17 @@ test("a page that one design does not have gives way to the one above it", async
   }
 });
 
+test("a picture or a word file sets no cookie, whatever its address says", async ({ page, context }) => {
+  await page.goto("/");
+  await shows(page, "classic");
+  // With cookies allowed, as for a picture on a page.
+  const answers = await page.evaluate(async () => Promise.all(["/icon.svg?look=new", "/locales/de.json?look=new"].map(async (address) => (await fetch(address)).status)));
+  expect(answers).toEqual([200, 200]);
+  expect(await cookie(context)).toEqual([]);
+  await page.reload();
+  await shows(page, "classic");
+});
+
 test("every page answers in the design that was asked for", async ({ request }) => {
   test.setTimeout(180_000);
   const wrong: string[] = [];
@@ -236,6 +247,28 @@ test("the classic design clears away what the new one kept for working offline",
   await shows(page, "classic");
   await expect.poll(kept).toEqual([0, 0]);
   await context.close();
+});
+
+test("it also does when the worker of the new design takes the page over a moment later", async ({ browser }) => {
+  const context = await browser.newContext({ serviceWorkers: "allow", baseURL: home, ignoreHTTPSErrors: true });
+  const page = await context.newPage();
+  const kept = () => page.evaluate(async () => [(await navigator.serviceWorker.getRegistrations()).length, (await caches.keys()).filter((name) => name.startsWith("loadout-")).length]);
+  await page.goto(tool);
+  await shows(page, "classic");
+  await page.waitForLoadState("load");
+  // As when somebody goes back while the worker is still being installed: it is ready only after the page has cleared up.
+  await page.evaluate(() => navigator.serviceWorker.register("/sw.js?look=new"));
+  await expect.poll(kept, { intervals: [50] }).toEqual([1, 1]);
+  await expect.poll(kept, { timeout: 15_000 }).toEqual([0, 0]);
+  await context.close();
+});
+
+test("whoever installs the new design as an app keeps it", async ({ page, context }) => {
+  await page.goto(`${tool}?look=new`);
+  await shows(page, "new");
+  expect((await cookie(context)).map((one) => one.value)).toEqual(["new-visit"]);
+  await page.evaluate(() => dispatchEvent(new Event("appinstalled")));
+  await expect.poll(async () => (await cookie(context)).some((one) => one.value === "new" && one.expires > Date.now() / 1000 + 300 * 86_400)).toBe(true);
 });
 
 /** What the button does to the header at one width: it may take room, but not from anything else. */
@@ -308,6 +341,10 @@ const torn = () => {
 const heights = () =>
   [...document.querySelectorAll<HTMLElement>("header a, header button")].filter((one) => one.getClientRects().length && !one.getAttribute("aria-label") && !one.closest("nav, .ld-lang")).map((one) => Math.round(one.getBoundingClientRect().height));
 
+/** Rows of the open menu whose letters are too small for a phone. */
+const small = () =>
+  [...document.querySelectorAll<HTMLElement>("header nav a")].filter((one) => one.closest("[popover], dialog, details") && one.getClientRects().length && Number.parseFloat(getComputedStyle(one).fontSize) < 14.5).map((one) => `"${(one.textContent ?? "").trim()}" ${getComputedStyle(one).fontSize}`);
+
 async function speak(page: Page, language: string): Promise<void> {
   await page.evaluate((lang) => window.dispatchEvent(new CustomEvent("loadout-select", { detail: lang })), language);
   await expect(page.locator("html")).toHaveAttribute("lang", language);
@@ -338,6 +375,7 @@ for (const design of ["classic", "new"] as const)
           if (language === "en" && (route === "/" || width >= 390) && !(await button(page, design).filter({ visible: true }).count())) {
             await page.getByRole("button", { name: /^menu$|^pages$|open menu/i }).first().click();
             if (!(await button(page, design).filter({ visible: true }).count())) faults.push(`${width}: no button`);
+            for (const row of await page.evaluate(small)) faults.push(`${width}: a row of the menu is small: ${row}`);
             await page.keyboard.press("Escape");
           }
         }

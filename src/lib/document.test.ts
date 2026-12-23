@@ -221,6 +221,29 @@ describe("the open document", () => {
     expect(doc.meta.opened).toBe("[1]");
   });
 
+  it("says when a change takes long, without a gap until the changed text has been read", async () => {
+    const { doc } = open();
+    await doc.settled();
+    const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+    const said: (string | null)[] = [];
+    doc.subscribe(() => said.push(state(doc).slow));
+    const work = doc.working(() => pause(380));
+    expect(state(doc).slow).toBeNull();
+    await pause(340);
+    expect(state(doc).slow).toBe("changing");
+    await work;
+    doc.apply([{ from: 0, to: text.length, insert: "[1]" }], { origin: "tool", label: "Format" });
+    expect(state(doc)).toMatchObject({ slow: "changing", reading: true });
+    await doc.settled();
+    expect(said).toEqual(["changing", "changing", null]);
+    // Work that changes nothing in the end is over as well.
+    const idle = doc.working(() => pause(320));
+    await idle;
+    expect(state(doc).slow).toBe("changing");
+    await pause(5);
+    expect(state(doc).slow).toBeNull();
+  });
+
   it("takes another name without a step back", () => {
     const doc = new JsonDocument().begin("[1]", { name: "a.json" }, []);
     doc.rename("b.json");

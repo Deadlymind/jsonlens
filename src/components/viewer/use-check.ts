@@ -24,7 +24,7 @@ export const faultLines = (report: Report | null) => (report?.faults ?? []).map(
 /** Checks the open document against a schema, again after every change of either of them. */
 export function useCheck(doc: JsonDocument, schema: string, active: boolean): Check {
   const state = useDocument(doc);
-  const ready = active && schema.trim() !== "" && state.length > 0 && !state.summary?.faultCount;
+  const ready = active && schema.trim() !== "" && state.length > 0 && state.summary !== null && !state.summary.faultCount;
   const input = useMemo((): [{ schema: string }] => [{ schema }], [schema]);
   const outcome = useAnswer(doc.engine, stampOf(state), "check", ready ? input : null);
   return { outcome, report: outcome && outcome.error === null ? outcome : null };
