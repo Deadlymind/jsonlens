@@ -1,5 +1,5 @@
-// For one day this app kept itself on the device with a service worker. It no longer does.
-// This one takes the place of the old worker, removes what that one kept, and then itself.
+// Only the new design keeps itself on the device with a service worker (see src/design/arrive.tsx).
+// In the classic design this one takes its place, removes what it kept, and then itself.
 self.addEventListener("install", () => {
   self.skipWaiting();
 });

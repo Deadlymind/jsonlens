@@ -4,6 +4,10 @@
 
 A free JSON viewer, formatter, validator, diff and converter that runs entirely in the browser. There is no backend, database, authentication or paid API: documents are parsed, compared and converted on the user's device, in a Web Worker.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/jsonlens/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Features
 
 - **Input**: paste, type, open a file or drag and drop one anywhere on the page. The editor (CodeMirror 6) has line numbers, syntax colouring, code folding, bracket matching and search (Ctrl+F).

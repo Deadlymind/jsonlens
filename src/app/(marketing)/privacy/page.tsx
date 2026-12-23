@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ShieldCheck } from "lucide-react";
+import { DesignNote } from "@/design/DesignSwitch";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -74,6 +75,7 @@ export default function PrivacyPage() {
               {s.body.map((p) => (
                 <p key={p}>{p}</p>
               ))}
+              {s.title === "Cookies and local storage" ? <DesignNote /> : null}
             </div>
           </section>
         ))}
