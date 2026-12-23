@@ -11,18 +11,57 @@ export function typeOf(v: unknown): JsonType {
   return "null";
 }
 
-/** Recursively sort object keys alphabetically. Array order is preserved. */
-export function sortKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortKeys);
-  if (value !== null && typeof value === "object") {
-    const src = value as Record<string, unknown>;
-    const out: Record<string, unknown> = {};
-    for (const k of Object.keys(src).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
-      Object.defineProperty(out, k, { value: sortKeys(src[k]), enumerable: true, writable: true, configurable: true });
+/** Names that are whole numbers come first and in their order, as they do in JavaScript: 2 before 10. */
+const place = (name: string) => (/^(?:0|[1-9]\d{0,8})$/.test(name) ? Number(name) : Infinity);
+
+/**
+ * Sorts the keys of JSON text that is already known to be valid, at every level, without parsing it into values: long
+ * numbers keep every digit, 1.50 stays as written, and of two equal names both stay. Array order is preserved.
+ */
+export function sortText(text: string): string {
+  const n = text.length;
+  let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  const skip = () => {
+    while (i < n && " \t\n\r".includes(text[i])) i++;
+  };
+  const string = () => {
+    const from = i++;
+    while (i < n && text[i] !== '"') i += text[i] === "\\" ? 2 : 1;
+    return text.slice(from, ++i);
+  };
+  /** Goes through the parts up to the closing bracket. */
+  const each = (close: string, read: () => void) => {
+    i++;
+    for (skip(); i < n && text[i] !== close; skip()) {
+      if (text[i] === ",") i++;
+      else read();
     }
-    return out;
-  }
-  return value;
+    i++;
+  };
+  const value = (): string => {
+    skip();
+    if (text[i] === '"') return string();
+    if (text[i] === "[") {
+      const items: string[] = [];
+      each("]", () => items.push(value()));
+      return `[${items.join(",")}]`;
+    }
+    if (text[i] === "{") {
+      const members: { name: string; text: string }[] = [];
+      each("}", () => {
+        const key = string();
+        skip();
+        i++;
+        members.push({ name: JSON.parse(key) as string, text: `${key}:${value()}` });
+      });
+      members.sort((a, b) => place(a.name) - place(b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      return `{${members.map((member) => member.text).join(",")}}`;
+    }
+    const from = i;
+    while (i < n && !" \t\n\r,]}".includes(text[i])) i++;
+    return text.slice(from, i);
+  };
+  return value();
 }
 
 export interface DocStats {

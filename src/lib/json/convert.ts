@@ -234,6 +234,12 @@ function writeCsv(value: unknown, o: ConvertOptions): { text: string; note?: str
 
 // ---------- entry point ----------
 
+/** Whole numbers that are too long for JavaScript keep their digits. Browsers from before 2025 may not hand out the text of a number: there they are rounded. */
+const withLongNumbers = (text: string): unknown =>
+  JSON.parse(text.replace(/^\uFEFF/, ""), (_, value: unknown, context?: { source?: string }) =>
+    typeof value === "number" && !Number.isSafeInteger(value) && /^-?\d+$/.test(context?.source ?? "") ? BigInt(context?.source ?? "") : value,
+  );
+
 export function convert(text: string, from: SourceFormat, to: TargetFormat, options: ConvertOptions): ConvertResult {
   try {
     let value: unknown;
@@ -249,6 +255,7 @@ export function convert(text: string, from: SourceFormat, to: TargetFormat, opti
 
     if (to === "json") return { ok: true, text: stringify(value, options.indent) ?? "null" };
     if (to === "yaml") {
+      if (from === "json" && /\d{16}/.test(text)) value = withLongNumbers(text);
       const indent = options.indent === "4" ? 4 : 2;
       // YAML 1.1 quoting: strings such as NO, yes, 2024-01-01 and 1_000 are quoted, so older parsers
       // (PyYAML, Ruby, Ansible) do not read them as booleans, dates or numbers. Still valid YAML 1.2.

@@ -6,6 +6,15 @@ export interface RepairResult {
   fixes: string[];
 }
 
+/**
+ * A number with the digits it was written with, so that 12345678901234567890 and 1.50 stay what they are.
+ * Browsers from before 2025 may not know rawJSON: there it is rounded.
+ */
+function asWritten(word: string): unknown {
+  const { rawJSON } = JSON as { rawJSON?: (text: string) => unknown };
+  return rawJSON && String(Number(word)) !== word ? rawJSON(word) : Number(word);
+}
+
 class RepairFail extends Error {
   constructor(
     message: string,
@@ -144,7 +153,7 @@ export function repairJson(text: string): RepairResult {
       const strict = /^-?(0|[1-9]\d*)(\.\d+)?([eE][-+]?\d+)?$/.test(word);
       if (!strict) fixes.add("normalised numbers");
       const num = Number(word.replace(/^\+/, ""));
-      if (Number.isFinite(num)) return num;
+      if (Number.isFinite(num)) return strict ? asWritten(word) : num;
     }
     // An unquoted word used as a value becomes a string.
     i = start + word.length;
