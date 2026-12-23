@@ -713,6 +713,13 @@ button.row-toggle:hover {
   flex: none;
   color: var(--ink-2);
 }
+/* An open branch has no preview that could give way. Then the count does, so the size stays whole. */
+.row-count:has(+ .row-size) {
+  flex: 0 1 auto;
+  min-width: 2.5ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .row-value {
   flex: 0 1 auto;
   min-width: 0;

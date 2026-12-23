@@ -116,7 +116,7 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .faq-map li span {
   background: var(--ground);
 }
 .lost-lens {
-  --d: min(420px, 78vw);
+  --d: min(420px, 37vw);
   position: relative;
   justify-self: center;
   width: var(--d);
