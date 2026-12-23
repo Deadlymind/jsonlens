@@ -327,6 +327,15 @@ test("on a tablet the names of the pages have room in every language, or stand i
   expect(problems).toEqual([]);
 });
 
+test("names keep their typeface in Arabic, where the page has another one", async ({ page }) => {
+  await start(page, `${VIEWER}?lang=ar`);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  for (const name of [".brand > span", ".legend > li > [translate=no]"]) await expect(page.locator(name).first(), name).toHaveCSS("font-family", /Hanken Grotesk/);
+  await start(page, `${VIEWER}?tab=convert&lang=ar`);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  await expect(page.locator(".convert-way .choice > button").first()).toHaveCSS("font-family", /Hanken Grotesk/);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: sizes.phone, hasTouch: true, isMobile: true });
 

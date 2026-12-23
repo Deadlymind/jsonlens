@@ -591,6 +591,12 @@ select.field {
 .brand > span {
   white-space: nowrap;
 }
+/* In Arabic, Urdu, Hindi and Bengali the shared rules give the page another typeface. Names and sizes keep theirs. */
+.brand > span,
+.legend > li > [translate="no"],
+.choice[translate="no"] {
+  font-family: var(--body);
+}
 .brand img {
   width: 34px;
   height: 34px;
