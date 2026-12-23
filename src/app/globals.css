@@ -307,3 +307,13 @@ html[dir="rtl"] .cm-editor .cm-search :is(label, button, input) {
 .cm-editor .cm-searchMatch-selected {
   background: color-mix(in oklch, var(--brand) 40%, transparent);
 }
+
+/* In Russian and Ukrainian the header is full on a tablet. */
+@media (min-width: 768px) and (max-width: 860px) {
+  html:is([lang="ru"], [lang="uk"]) header nav.items-center > a {
+    padding-inline: 8px;
+  }
+  html:is([lang="ru"], [lang="uk"]) header .ms-auto.flex {
+    gap: 2px;
+  }
+}
