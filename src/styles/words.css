@@ -40,7 +40,7 @@
   font-size: clamp(13px, 10cqi, 16px);
   font-weight: 650;
   text-decoration: none;
-  hyphens: auto;
+  hyphens: manual;
   overflow-wrap: anywhere;
 }
 .faq-map li span {

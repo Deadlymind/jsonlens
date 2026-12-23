@@ -51,7 +51,7 @@ html:not([lang="en"]) .hero h1 {
   font-size: clamp(32px, min(8cqw, 13cqh), 72px);
   letter-spacing: -0.03em;
   line-height: 1.08;
-  hyphens: auto;
+  hyphens: manual;
 }
 html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="ko"], [lang="zh"]) .hero h1 {
   letter-spacing: 0;

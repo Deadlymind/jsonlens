@@ -51,7 +51,11 @@
 }
 html:not([lang="en"]) :where(h1, h2, h3, h4, button, label, summary, p, nav a) {
   overflow-wrap: anywhere;
+}
+/* The browser may part words in running text, and only there: not in a headline, on a button or in a label. */
+html:not([lang="en"]) :where(p) {
   hyphens: auto;
+  hyphenate-limit-chars: 10 4 4;
 }
 html:not([lang="en"]) :where(button:not([aria-label]), .btn) {
   white-space: normal;
