@@ -36,11 +36,12 @@ if(window.caches)caches.keys().then(function(l){l.forEach(function(n){if(n.index
 var later=function(){setTimeout(clear,3000)};
 clear();if(worker){if(worker.controller)addEventListener("load",later);worker.addEventListener("controllerchange",later)}}
 addEventListener("pageshow",function(e){if(e.persisted&&chosen()!==isNew)location.reload()});
-if(!isNew&&!keeps){var mark=function(e){var t=e.target;if(!t||!t.closest||t.closest(".ld-lang"))return;
-if(e.type==="click"){var bar=t.closest("header");
-if(t.closest("a,nav,footer")||bar&&bar.querySelector("nav")||!t.closest("button,canvas,svg,[role=button],[contenteditable]")||!document.querySelector("canvas,textarea,input,[contenteditable]"))return}
+if(!isNew&&!keeps){var board="canvas,svg,[role=application],[role=slider]",mark=function(e){var t=e.target,n=e.type;if(!t||!t.closest||t.closest(".ld-lang"))return;
+if(n==="keydown"&&(!t.closest(board)||/^(Tab|Escape|Shift|Control|Alt|Meta)$/.test(e.key)))return;
+if(n==="click"||n==="pointerup"||n==="keydown"){var bar=t.closest("header");
+if(t.closest("a,nav,footer")||bar&&bar.querySelector("nav")||!t.closest("button,[role=button],[contenteditable],"+board)||!document.querySelector("canvas,textarea,input,[contenteditable],[role=application]"))return}
 window.loadoutOpenWork=true};
-["input","change","drop","paste","click"].forEach(function(n){addEventListener(n,mark,true)})}
+["input","change","drop","paste","click","pointerup","keydown"].forEach(function(n){addEventListener(n,mark,true)})}
 }catch(e){}})`;
 
 /**
@@ -53,8 +54,9 @@ window.loadoutOpenWork=true};
  *
  * Whoever installs the new design as an app keeps it: the choice is remembered as if the button had been pressed.
  *
- * In the classic design it also notes when somebody has begun to work: typed, chosen or dropped something, or
- * pressed a button of a tool. The buttons of the site's header do not count.
+ * In the classic design it also notes when somebody has begun to work: typed, chosen or dropped something, pressed
+ * a button of a tool, or drawn on a board. No click follows a stroke with a finger or with the arrow keys, so those
+ * are heard as well; a finger that only scrolls ends in "pointercancel". The buttons of the site's header do not count.
  */
 export const settles = (here: Design, keeps = false): string => `${settle}("${here}",${keeps});`;
 

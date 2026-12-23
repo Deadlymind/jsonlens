@@ -711,3 +711,9 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"], [lang="ja"], [lang="
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (max-width: 350px) {
+  .hero-buttons .btn {
+    padding-inline: 10px;
+  }
+}
