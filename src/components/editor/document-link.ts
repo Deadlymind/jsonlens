@@ -220,6 +220,8 @@ export class DocumentLink {
     else if (key === "Enter" && field === "replace") this.far(event, "replace");
   };
 
+  private looking: Promise<unknown> = Promise.resolve();
+
   /** The search panel of the editor would only look through the part that is there: do it for the whole document. */
   private far(event: Event, what: string | undefined) {
     if (this.full || (what !== "next" && what !== "prev" && what !== "replace" && what !== "replaceAll")) return;
@@ -227,7 +229,8 @@ export class DocumentLink {
     if (!query.valid) return;
     event.preventDefault();
     event.stopPropagation();
-    void this.doc.working(async () => {
+    // One after the other: whoever presses "next" twice goes two places on, and not twice to the same one.
+    const look = () => this.doc.working(async () => {
       const { text } = this.doc;
       const still = () => this.doc.text === text;
       const { from, to } = this.view.state.selection.main;
@@ -254,6 +257,7 @@ export class DocumentLink {
       if (hit) this.showHit(hit.from, hit.to);
       else toast.info(t("No matches"), { id: "change" });
     });
+    this.looking = this.looking.then(look, look);
   }
 
   /** Change the document, and keep the reader where he is. */
