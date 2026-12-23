@@ -155,3 +155,8 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .faq-map li span {
     --d: min(300px, 78vw);
   }
 }
+
+/* Russian and Ukrainian stand in the letters of the device, which can be wide. A long word stays whole. */
+html:is([lang="ru"], [lang="uk"]) .faq-map a[href^="#"] {
+  font-size: clamp(11.5px, 8.6cqi, 15px);
+}

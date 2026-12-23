@@ -318,7 +318,7 @@
   "removed trailing commas": "virgules finales supprimées",
   "replace": "Remplacer",
   "replace all": "tout remplacer",
-  "replaced \"=\" with \":\"": "« = » remplacé par « : »",
+  "replaced \"=\" with \":\"": "« = » remplacé par « : »",
   "replaced Python or JavaScript literals": "littéraux Python ou JavaScript remplacés",
   "replaced match on line {line}": "résultat remplacé à la ligne {line}",
   "replaced {count} matches": "remplacements effectués : {count}",
