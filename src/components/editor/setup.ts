@@ -79,7 +79,10 @@ const hanging: Extension = ViewPlugin.fromClass(
           const line = state.doc.lineAt(at);
           if (line.from > last) {
             const space = /^\s*/.exec(line.text.slice(0, 200))?.[0] ?? "";
-            const columns = Math.min(DEEPEST, countColumn(space, state.tabSize) + 2);
+            const { tabSize } = state;
+            const further = countColumn(space, tabSize) + 2;
+            // The browser counts tab stops from the place where the rest stands, so with tabs that has to be one of them.
+            const columns = Math.min(DEEPEST, space.includes("\t") ? Math.ceil(further / tabSize) * tabSize : further);
             builder.add(line.from, line.from, Decoration.line({ attributes: { style: `text-indent:-${columns}ch;padding-left:calc(${columns}ch + 6px)` } }));
             last = line.from;
           }

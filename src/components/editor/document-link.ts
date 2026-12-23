@@ -280,10 +280,11 @@ export class DocumentLink {
 
   // ---- for the page ----
 
-  /** Put the caret somewhere in the document and give the editor the keyboard. */
+  /** Put the caret somewhere in the document and give the editor the keyboard. Tree and map go there as well. */
   focusAt(offset: number) {
     this.goTo(offset);
     this.view.focus();
+    void this.doc.select({ offset }, "text");
   }
 
   showSearch() {

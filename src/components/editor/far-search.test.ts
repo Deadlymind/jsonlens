@@ -1,6 +1,6 @@
 import { SearchQuery } from "@codemirror/search";
 import { describe, expect, it } from "vitest";
-import { dice } from "@/lib/json/test-values";
+import { dice } from "../../lib/json/test-values";
 import { allHits, hitAfter, hitBefore, hitsIn, replacementOf } from "./far-search";
 
 const words = (search: string, more: Partial<ConstructorParameters<typeof SearchQuery>[0]> = {}) => new SearchQuery({ search, caseSensitive: true, ...more });

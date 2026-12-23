@@ -224,7 +224,7 @@ const takeConverted = ({ finish }: Converted, take: (text: string) => unknown) =
   attempt(async () => {
     const output = await finish();
     if (output?.text) await take(output.text);
-    else toast.info(output?.empty ? t("The array is empty, so there are no rows to write.") : t("There is nothing in it: the text is empty."), { id: "trouble" });
+    else toast.info(output?.empty ? t("The array is empty, so there are no rows to write.") : t("There is no result yet. Look at the input first."), { id: "trouble" });
   });
 export const saveConverted = (conversion: Conversion, converted: Converted) => takeConverted(converted, (text) => saveText(text, outputName(conversion), ENDINGS[conversion.to]));
 export const copyConverted = (converted: Converted) => takeConverted(converted, (text) => copy(text, t("Result copied")));

@@ -2092,29 +2092,31 @@ button.row-toggle:hover {
     font-size: 16px;
   }
 }
-/* The smallest phones: the word for the tool may be long, and Export has to stay on the screen. */
+/* The smallest phones, where the word for the tool may be long: first the words of Open and Export give way, and then this one. */
 @media (max-width: 389px) {
   .tool-row {
     gap: 4px;
   }
-  .tool-switch {
+  .tool-row > .tool-switch {
     flex: 0 1 auto;
     gap: 3px;
     min-width: 0;
     margin-inline-start: -6px;
     padding-inline: 6px 2px;
     font-size: 16px;
+    white-space: nowrap;
   }
   .tool-switch > span {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .tool-switch > svg {
-    flex: none;
-  }
   .tool-end {
-    flex: none;
+    flex: 0 100000 auto;
     gap: 0;
+    min-width: 94px;
+  }
+  .tool-end:has(> .icon-btn) {
+    min-width: 174px;
   }
   .tool-end .icon-btn {
     width: 40px;

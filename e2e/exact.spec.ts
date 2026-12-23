@@ -88,6 +88,7 @@ test("mending shows what was there and what is there now", async ({ page }) => {
   await expect(bar.locator("del")).toHaveText(["größe", "12 monkeys"]);
   await expect(bar.locator("ins")).toHaveText(['"größe"', '"12 monkeys"']);
   await picture(page, "app-mended-guess");
+  // The text goes to that line, tree and map go to its value.
   await bar.getByRole("button", { name: "Line 3" }).click();
   await expect(chosen(page)).toContainText("crew");
   expect((await savedDocument(page)).text).toBe('{\n  "size": "größe",\n  "crew": "12 monkeys"\n}');
@@ -166,7 +167,7 @@ test("find and replace reach the whole of a long text", async ({ page }) => {
   await page.locator(".menu:popover-open").getByRole("button", { name: "Find and replace" }).click();
   const panel = page.locator(".cm-search");
   await panel.locator("[name=search]").fill("Stubborn Gull");
-  await panel.locator("[name=replace]").fill("Skua");
+  await panel.locator("input[name=replace]").fill("Skua");
   // One place is at the beginning, the other one far below the part that is shown.
   await panel.locator("[name=next]").click();
   await expect(text(page)).toContainText('"id": 7,');
@@ -216,26 +217,37 @@ test("a query that is none yet says why, and the list of keys knows the tree and
   for (const part of ["Tree", "Map"]) await expect(keys.getByRole("heading", { name: part, exact: true })).toBeVisible();
 });
 
-test("wrapped lines hang under their own beginning", async ({ page }) => {
-  await start(page);
-  await open(page, file("walk.json", JSON.stringify({ walk: { note: "Walk along the quay until the sheds end. ".repeat(20).trim() } }, null, 2)));
-  await page.getByRole("button", { name: "Layout of the text" }).click();
-  await page.locator(".menu:popover-open").getByRole("button", { name: "Wrap long lines" }).click();
-  await page.keyboard.press("Escape");
-  const line = text(page).locator(".cm-line").filter({ hasText: "Walk along" });
-  await expect.poll(async () => (await line.boundingBox())!.height).toBeGreaterThan(60);
-  /** Where the letters of each row of the line begin, the first one with the spaces in front of it. */
-  const begins = await line.evaluate((one) => {
-    const range = document.createRange();
-    range.selectNodeContents(one);
-    const rows = new Map<number, number>();
-    for (const { left, top, width } of range.getClientRects()) if (width > 0) rows.set(Math.round(top), Math.min(rows.get(Math.round(top)) ?? 1e9, left));
-    return [...rows].sort(([a], [b]) => a - b).map(([, left]) => left);
+for (const [kind, space] of [["spaces", "  "], ["tabs", "\t"]]) {
+  test(`wrapped lines hang under their own beginning, with ${kind}`, async ({ page }) => {
+    await start(page);
+    await open(page, file("walk.json", JSON.stringify({ walk: { note: "Walk along the quay until the sheds end. ".repeat(20).trim() } }, null, space)));
+    const line = text(page).locator(".cm-line").filter({ hasText: "Walk along" });
+    /** Where the rows of the line begin, and where its first letter stands. */
+    const look = () => line.evaluate((one) => {
+      const range = document.createRange();
+      range.selectNodeContents(one);
+      const rows = new Map<number, number>();
+      for (const { left, top, width } of range.getClientRects()) if (width > 0) rows.set(Math.round(top), Math.min(rows.get(Math.round(top)) ?? 1e9, left));
+      const walk = document.createTreeWalker(one, NodeFilter.SHOW_TEXT);
+      let node = walk.nextNode() as Text;
+      while (!node.data.includes('"')) node = walk.nextNode() as Text;
+      range.setStart(node, node.data.indexOf('"'));
+      range.setEnd(node, node.data.indexOf('"') + 1);
+      return { first: range.getBoundingClientRect().left, begins: [...rows].sort(([a], [b]) => a - b).map(([, left]) => left) };
+    });
+    const { first: before } = await look();
+    await page.getByRole("button", { name: "Layout of the text" }).click();
+    await page.locator(".menu:popover-open").getByRole("button", { name: "Wrap long lines" }).click();
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await line.boundingBox())!.height).toBeGreaterThan(60);
+    const { first, begins } = await look();
+    // The line itself stays where it was, its rest stands a little further in.
+    expect(Math.abs(first - before)).toBeLessThan(1.5);
+    expect(begins.length).toBeGreaterThan(3);
+    for (const left of begins.slice(1)) expect(left).toBeGreaterThan(first + 5);
+    if (space !== "\t") await picture(page, "app-wrapped");
   });
-  expect(begins.length).toBeGreaterThan(3);
-  for (const left of begins.slice(1)) expect(left).toBeGreaterThan(begins[0] + 20);
-  await picture(page, "app-wrapped");
-});
+}
 
 test("both sides of Convert start at the same height", async ({ page }) => {
   await start(page, `${VIEWER}?tab=convert`);
@@ -255,12 +267,15 @@ for (const width of [320, 360]) {
     for (const tab of ["", "tab=table&", "tab=diff&", "tab=convert&", "tab=schema&"]) {
       await start(page, `${VIEWER}?${tab}lang=de`);
       await expect(page.locator("html")).toHaveAttribute("lang", "de");
-      // The name of the app stands in one line, and Export can be reached.
-      expect(await page.locator(".brand > span").evaluate((one) => {
-        const range = document.createRange();
-        range.selectNodeContents(one);
-        return range.getClientRects().length;
-      })).toBe(1);
+      // The names of the app and of the tool stand in one line, and Export can be reached.
+      for (const name of [".brand > span", ".tool-switch > span"]) {
+        const lines = await page.locator(name).evaluate((one) => {
+          const range = document.createRange();
+          range.selectNodeContents(one);
+          return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+        });
+        expect(lines, `${tab} ${name}`).toBe(1);
+      }
       await expect(page.locator(".tool-end .btn.main")).toBeInViewport({ ratio: 0.98 });
       expect(await overflow(page), tab).toEqual([]);
       await picture(page, `app-de-${width}${tab.slice(3, -1)}`);
