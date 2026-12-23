@@ -311,9 +311,19 @@ test("on a tablet the names of the pages have room in every language, or stand i
           };
           // Every name here has fewer lines than words, or as many: more of them means that a word was torn apart.
           const torn = [...top.querySelectorAll("#pages a[href]:not([data-design]), .brand > span")].filter((one) => lines(one) > (one.textContent ?? "").trim().split(/\s+/).length);
-          return { torn: torn.map((one) => one.textContent), height: Math.round(top.getBoundingClientRect().height) };
+          // The mark of the open page must not run through its name.
+          const open = top.querySelector("#pages a[aria-current=page]");
+          let mark = 0;
+          if (open) {
+            const range = document.createRange();
+            range.selectNodeContents(open);
+            const under = getComputedStyle(open, "::after");
+            mark = open.getBoundingClientRect().bottom - Number.parseFloat(under.bottom) - Number.parseFloat(under.height) - Math.max(...[...range.getClientRects()].map((box) => box.bottom));
+          }
+          return { torn: torn.map((one) => one.textContent), height: Math.round(top.getBoundingClientRect().height), mark };
         });
         expect(bar.torn, `${lang} ${route} ${width}`).toEqual([]);
+        expect(bar.mark, `${lang} ${route} ${width}: the mark of the open page`).toBeGreaterThan(-2.5);
         heights.add(bar.height);
       }
       expect([...heights], `${lang} ${route}: height of the bar`).toHaveLength(1);
