@@ -62,6 +62,25 @@ describe("asking by path", () => {
     const doc = scan('[{"id":12345678901234567890},{"id":12345678901234567891}]');
     expect(query(doc, "$[?(@.id == $[1].id)]").nodes).toHaveLength(1);
     expect(rawOf(doc, query(doc, "$[?(@.id > $[0].id)].id").nodes[0])).toBe("12345678901234567891");
+    const raws = (expression: string, numbers: string) => {
+      const list = scan(`[${numbers}]`);
+      return Array.from(query(list, expression).nodes, (node) => rawOf(list, node));
+    };
+    // Also when the number stands in the question itself.
+    const ids = "12345678901234567889,12345678901234567890,12345678901234567891,12345678901234567892,12345678901234567893";
+    expect(raws("$[?(@ == 12345678901234567890)]", ids)).toEqual(["12345678901234567890"]);
+    expect(raws("$[?(@ > 12345678901234567890)]", ids)).toEqual(["12345678901234567891", "12345678901234567892", "12345678901234567893"]);
+    expect(raws("$[?(@ == 1e400)]", "1e400,2e400,10e399")).toEqual(["1e400", "10e399"]);
+    expect(raws("$[?(@ == 1)]", "1,1.0,10e-1,1.0000000000000000001,-1")).toEqual(["1", "1.0", "10e-1"]);
+  });
+
+  it("finds names with dots, quotes, spaces and without any letters", () => {
+    const names = ["a.b", "a'b", 'a"b', "a b", "", " ", "0", "$", "@", "*", "..", "[0]", "\\", "\n", "é", "😀", "__proto__", "length", "\ud800"];
+    const doc = scan(`{${names.map((name, k) => `${JSON.stringify(name)}:{"n":${k}}`).join(",")}}`);
+    names.forEach((name, k) => {
+      const path = toJsonPath([name, "n"]);
+      expect([name, ask(path, doc)]).toEqual([name, [k]]);
+    });
   });
 
   it("answers how many", () => {

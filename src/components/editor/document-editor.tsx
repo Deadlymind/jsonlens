@@ -1,4 +1,5 @@
 "use client";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { t } from "@/i18n";
 import type { JsonDocument } from "@/lib/document";
@@ -46,11 +47,13 @@ export default function DocumentEditor({ doc, manner, ref }: { doc: JsonDocument
       {part ? (
         <div className="part-bar">
           <p>{t("Lines {first} to {last}", { first: numberLabel(part.first), last: numberLabel(part.last) })}</p>
-          <button type="button" className="btn small" disabled={!part.before} onClick={() => link.current?.turnPage(-1)}>
-            Earlier part
+          <button type="button" className="btn small" aria-label="Earlier part" title="Earlier part" disabled={!part.before} onClick={() => link.current?.turnPage(-1)}>
+            <ArrowUp size={17} aria-hidden="true" />
+            <span>Earlier part</span>
           </button>
-          <button type="button" className="btn small" disabled={!part.after} onClick={() => link.current?.turnPage(1)}>
-            Later part
+          <button type="button" className="btn small" aria-label="Later part" title="Later part" disabled={!part.after} onClick={() => link.current?.turnPage(1)}>
+            <ArrowDown size={17} aria-hidden="true" />
+            <span>Later part</span>
           </button>
         </div>
       ) : null}

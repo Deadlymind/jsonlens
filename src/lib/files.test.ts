@@ -6,10 +6,20 @@ const file = (bytes: BlobPart, name = "a.json") => new File([bytes], name);
 
 describe("reading files", () => {
   it("reads UTF-8 and UTF-16, with or without a mark", async () => {
-    expect(await readText(file('{"é":1}'))).toBe('{"é":1}');
-    const wide = new Uint8Array([0xff, 0xfe, ...[...'{"é":1}'].flatMap((c) => [c.charCodeAt(0) & 255, c.charCodeAt(0) >> 8])]);
-    expect(await readText(file(wide))).toBe('{"é":1}');
-    expect(await readText(file(""))).toBe("");
+    expect(await readText(file('{"é":1}'))).toEqual({ text: '{"é":1}', coding: null, lost: 0 });
+    const wide = [...'{"é":1}'].flatMap((c) => [c.charCodeAt(0) & 255, c.charCodeAt(0) >> 8]);
+    const turned = wide.map((_, k) => wide[k ^ 1]);
+    for (const bytes of [[0xff, 0xfe, ...wide], [0xfe, 0xff, ...turned], wide, turned]) expect(await readText(file(new Uint8Array(bytes)))).toEqual({ text: '{"é":1}', coding: "UTF-16", lost: 0 });
+    expect(await readText(file(""))).toEqual({ text: "", coding: null, lost: 0 });
+  });
+  it("reads the letters of older Windows programs, and says so", async () => {
+    // {"city":"München"} with ü as the one byte FC. (Node 22 does not know the € of this code, the browsers do.)
+    const old = [...'{"city":"M'].map((c) => c.charCodeAt(0)).concat(0xfc, ...[...'nchen"}'].map((c) => c.charCodeAt(0)));
+    expect(await readText(file(new Uint8Array(old)))).toEqual({ text: '{"city":"München"}', coding: "Windows-1252", lost: 0 });
+  });
+  it("counts the letters that are broken in a UTF-8 file", async () => {
+    const bytes = [...new TextEncoder().encode('{"a":"é日本","b":"'), 0xe6, 0x97, ...new TextEncoder().encode('"}')];
+    expect(await readText(file(new Uint8Array(bytes)))).toEqual({ text: '{"a":"é日本","b":"\ufffd"}', coding: null, lost: 1 });
   });
   it("refuses what is not text", async () => {
     await readText(file(new Uint8Array([0x50, 0x4b, 3, 4, 0, 0, 0, 1]))).then(

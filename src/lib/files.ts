@@ -70,8 +70,20 @@ export function guessNotation(text: string): Notation {
 }
 export const hintOf = (name: string): Hint => (["jsonl", "ndjson"].includes(endingOf(name)) ? "lines" : "auto");
 
-/** Read a text file. Windows programs still write UTF-16, which starts with a mark. */
-export async function readText(file: File): Promise<string> {
+/** A text that came out of a file, and what had to be done for it. */
+export interface TextFile {
+  text: string;
+  /** What the letters were written in, when that was not UTF-8. */
+  coding: "UTF-16" | "Windows-1252" | null;
+  /** Letters that are broken in the file itself. They are � now. */
+  lost: number;
+}
+
+/** UTF-16 that does not begin with its mark: JSON starts with two plain letters, so every other byte is empty. */
+const looksWide = ([a, b, c, d]: Uint8Array) => (a === 0 && b && c === 0 && d ? "utf-16be" : a && b === 0 && c && d === 0 ? "utf-16le" : null);
+
+/** Read a text file. Windows programs still write UTF-16 and Windows-1252. */
+export async function readText(file: File): Promise<TextFile> {
   if (file.size > MOST_BYTES) throw new FileError("This file is larger than 200 MB, which is more than a browser tab can handle.");
   let buffer: ArrayBuffer;
   try {
@@ -79,10 +91,28 @@ export async function readText(file: File): Promise<string> {
   } catch {
     throw new FileError("The browser could not read this file. It may have been moved or changed.");
   }
-  const [a, b] = new Uint8Array(buffer, 0, Math.min(2, buffer.byteLength));
-  const encoding = a === 0xff && b === 0xfe ? "utf-16le" : a === 0xfe && b === 0xff ? "utf-16be" : "utf-8";
-  const text = new TextDecoder(encoding).decode(buffer);
+  const start = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
+  const [a, b] = start;
+  const wide = a === 0xff && b === 0xfe ? "utf-16le" : a === 0xfe && b === 0xff ? "utf-16be" : looksWide(start);
+  let text: string;
+  let coding: TextFile["coding"] = wide ? "UTF-16" : null;
+  let lost = 0;
+  if (wide) text = new TextDecoder(wide).decode(buffer);
+  else {
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+    } catch {
+      // Older programs write one byte for each letter. A UTF-8 file with some damage has more good letters than broken ones.
+      text = new TextDecoder().decode(buffer);
+      lost = text.split("\uFFFD").length - 1;
+      if ((text.match(/[^\u0000-\u007F\uFFFD]/g)?.length ?? 0) < lost) {
+        text = new TextDecoder("windows-1252").decode(buffer);
+        coding = "Windows-1252";
+        lost = 0;
+      }
+    }
+  }
   // A picture or a program that was renamed: there is nothing to show.
   if (text.slice(0, 4000).includes("\u0000")) throw new FileError("This is not a text file, so there is no JSON in it.");
-  return text;
+  return { text, coding, lost };
 }

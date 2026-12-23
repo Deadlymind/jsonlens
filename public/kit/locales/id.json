@@ -51,6 +51,7 @@
   "Turn it into a favicon": "Jadikan favicon",
   "Build colour palettes and scales, and check their contrast.": "Buat palet dan skala warna, lalu periksa kontrasnya.",
   "Pick its colours": "Ambil warnanya",
+  "Make a gradient from it": "Buat gradien darinya",
   "Design CSS gradients, shadows and glass effects by eye.": "Rancang gradien, bayangan, dan efek kaca CSS secara visual.",
   "Optimise, edit and convert SVG files.": "Optimalkan, edit, dan konversi file SVG.",
   "Clean up the SVG": "Rapikan SVG-nya",
@@ -144,5 +145,7 @@
   "Not every file could be opened.": "Tidak semua file dapat dibuka.",
   "Left out: {names}": "Dilewati: {names}",
   "Only {name} was opened.": "Hanya {name} yang dibuka.",
-  "This app takes one file at a time.": "Aplikasi ini membuka satu file setiap kali."
+  "This app takes one file at a time.": "Aplikasi ini membuka satu file setiap kali.",
+  "You also changed this in the classic design.": "Anda juga mengubah ini di desain klasik.",
+  "Open that version": "Buka versi itu"
 }

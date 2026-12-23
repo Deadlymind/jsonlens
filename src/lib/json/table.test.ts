@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nodeAtPath, scan } from "./scan";
-import { arrange, cellText, cellsOf, csvField, readTable, summarise, tablesIn, writeCsv } from "./table";
+import { csvField, writeCsv } from "./csv";
+import { arrange, cellText, cellsOf, readTable, rowText, summarise, tablesIn } from "./table";
 
 const fleet = scan(
   JSON.stringify({
@@ -23,11 +24,11 @@ const view = (filters: Record<string, string>, sort: { key: string; down: boolea
 describe("a list as a table", () => {
   it("has one column per name, objects taken apart", () => {
     expect(table.columns.map((column) => column.key)).toEqual(["name", "seats", "at.lat", "at.lon", "tags", "horn", "note", "at"]);
-    expect(table.columns.map((column) => column.filled)).toEqual([4, 4, 2, 1, 1, 3, 1, 1]);
+    // Empty texts and null are no value: the same count as in the filter for empty cells and in the totals.
+    expect(table.columns.map((column) => column.filled)).toEqual([3, 4, 2, 1, 1, 2, 1, 1]);
     // Objects, lists, texts, numbers, true, false, null: this is what the bar under a name draws.
     expect(table.columns[0].kinds).toEqual([0, 0, 4, 0, 0, 0, 0]);
     expect(table.columns[5].kinds).toEqual([0, 0, 0, 0, 1, 1, 1]);
-    expect(table.columns.every(({ kinds, filled }) => kinds.reduce((sum, count) => sum + count, 0) === filled)).toBe(true);
     const cells = cellsOf(fleet, table, table.rows[1]);
     expect(Array.from(cells, (node) => cellText(fleet, node))).toEqual(["auk", "9", "60", "", "", "null", "", ""]);
     expect(readTable(fleet, boats, { nested: false, lists: false }).columns.map((column) => column.key)).toEqual(["name", "seats", "at", "tags", "horn", "note"]);
@@ -65,8 +66,48 @@ describe("a list as a table", () => {
 
   it("adds a column up", () => {
     const all = arrange(fleet, table, { sort: null, filters: {} });
-    expect(summarise(fleet, table, all, 1)).toEqual({ filled: 4, empty: 0, numbers: 4, least: 9, most: 120, sum: 225 });
+    expect(summarise(fleet, table, all, 1)).toEqual({ filled: 4, empty: 0, numbers: 4, least: "9", most: "120", sum: "225" });
     expect(summarise(fleet, table, all, 5)).toMatchObject({ filled: 2, empty: 2, numbers: 0 });
+    for (const { key } of table.columns) {
+      const k = table.columns.findIndex((column) => column.key === key);
+      expect([key, view({ [key]: "=" }).length]).toEqual([key, summarise(fleet, table, all, k).empty]);
+      expect([key, table.columns[k].filled]).toEqual([key, summarise(fleet, table, all, k).filled]);
+    }
+  });
+
+  it("adds up without rounding", () => {
+    const total = (numbers: string) => {
+      const doc = scan(`[${numbers}]`);
+      const one = readTable(doc, 0);
+      return summarise(doc, one, arrange(doc, one, { sort: null, filters: {} }), 0);
+    };
+    // 0.1 + 0.2 is 0.30000000000000004 for a computer that rounds, and 9007199254740993 becomes …992.
+    expect(total("0.1,0.2")).toMatchObject({ sum: "0.3", least: "0.1", most: "0.2" });
+    expect(total("9007199254740993,1")).toMatchObject({ sum: "9007199254740994", least: "1", most: "9007199254740993" });
+    expect(total("1e3,-2.50,1.5")).toMatchObject({ sum: "999", least: "-2.50", most: "1e3" });
+  });
+
+  it("compares numbers by value and keeps names with a dot apart", () => {
+    const doc = scan('[{"n":0},{"n":0.0},{"n":-0},{"n":1.0},{"n":"0"},{"n":""}]');
+    const one = readTable(doc, 0);
+    const rows = (filter: string) => Array.from(arrange(doc, one, { sort: null, filters: { n: filter } }));
+    expect(rows("=0")).toEqual([0, 1, 2, 4]);
+    expect(rows("!=0")).toEqual([3, 5]);
+    expect(rows("<>0")).toEqual([3, 5]);
+    expect(rows("=1")).toEqual([3]);
+    // Without a 0 anywhere: 1.0 has one.
+    expect(rows("!0")).toEqual([5]);
+    const dots = scan('[{"a.b":1,"a":{"b":2}}]');
+    const two = readTable(dots, 0);
+    expect(two.columns.map(({ path }) => path)).toEqual([["a.b"], ["a", "b"]]);
+    expect(new Set(two.columns.map(({ key }) => key)).size).toBe(2);
+  });
+
+  it("writes a row without its hidden columns as the object it is", () => {
+    const hidden = (...keys: string[]) => new Set(keys.map((key) => table.columns.findIndex((column) => column.key === key)));
+    // harbour: {lat} stays an object, and does not become "at.lat".
+    expect(rowText(fleet, table, table.rows[0], hidden("at.lon", "tags", "horn"))).toBe('{"name":"Gull","seats":48,"at":{"lat":61.2}}');
+    expect(rowText(fleet, table, table.rows[1], hidden("name", "seats", "at.lat", "horn", "at"))).toBe(null);
   });
 
   it("finds the lists worth looking at", () => {

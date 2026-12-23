@@ -25,7 +25,7 @@ function TextFact({ name, text }: Named) {
 export function StatusBar({ drafts, busy, texts }: { drafts: Drafts; busy: string | null; texts: readonly Named[] | null }) {
   const { doc, showText } = useDesk();
   const lang = useLocale();
-  const { summary, reading, version } = useDocument(doc);
+  const { summary, reading, slow, version } = useDocument(doc);
   const { remember } = usePreferences();
   const { savedAt, pending, not } = drafts;
   const [again] = summary?.repeated ?? [];
@@ -35,6 +35,10 @@ export function StatusBar({ drafts, busy, texts }: { drafts: Drafts; busy: strin
       <p className="status-state" role="status">
         {busy ? (
           busy
+        ) : slow === "reading" ? (
+          "Reading the document…"
+        ) : slow ? (
+          "Changing the document…"
         ) : texts ? null : !summary || summary.empty ? (
           "Waiting for a document"
         ) : (
@@ -62,7 +66,7 @@ export function StatusBar({ drafts, busy, texts }: { drafts: Drafts; busy: strin
       ) : null}
       {again && !texts ? (
         <button type="button" className="plain" title={t("Most programs only keep the last one.")} onClick={() => showText(again.offset)}>
-          <span data-user-content="">{t("{name} is there twice", { name: pathLabel(again.path) })}</span>
+          <span data-user-content="">{t("{name} is there more than once", { name: pathLabel(again.path) })}</span>
         </button>
       ) : null}
       <p className="status-kept" data-user-content="">

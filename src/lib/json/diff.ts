@@ -59,6 +59,9 @@ export interface Hashes {
   b: Uint32Array;
 }
 
+/** Both as one number, for finding partners in long lists: with 32 bits, two of 100,000 names would look alike. */
+const keyOf = ({ a, b }: Hashes, node: number) => a[node] * 0x200000 + (b[node] >>> 11);
+
 const stir = (h: number) => {
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
@@ -187,7 +190,7 @@ class Matcher {
     const middleB = b.slice(head, b.length - tail);
     const identity = this.identity(middleA, middleB);
     if (identity) this.align(middleA, middleB, identity[0], identity[1], pairs, true, 0);
-    else this.align(middleA, middleB, middleA.map((node) => this.leftHash.a[node]), middleB.map((node) => this.rightHash.a[node]), pairs, false, 0);
+    else this.align(middleA, middleB, middleA.map((node) => keyOf(this.leftHash, node)), middleB.map((node) => keyOf(this.rightHash, node)), pairs, false, 0);
     for (let k = tail; k > 0; k--) pairs.push([a[a.length - k], b[b.length - k]]);
     return pairs;
   }
@@ -217,9 +220,11 @@ class Matcher {
           break;
         }
       }
-      if (found < 0 || doc.kind[found] <= ARRAY || seen.has(hashes.a[found])) return null;
-      seen.add(hashes.a[found]);
-      out.push(hashes.a[found]);
+      if (found < 0 || doc.kind[found] <= ARRAY) return null;
+      const key = keyOf(hashes, found);
+      if (seen.has(key)) return null;
+      seen.add(key);
+      out.push(key);
     }
     return out;
   }

@@ -188,16 +188,16 @@ describe("tables and other notations", () => {
     expect(desk.session.tables()[0]).toMatchObject({ path: ["boats"], count: 2, objects: true });
     expect(open(desk, desk.at("boats"))).toMatchObject({ rows: 2, all: 2, columns: [{ key: "name" }, { key: "seats" }] });
     expect(desk.session.tableRows({ from: 0, to: 9, columns: [0] }).map((row) => row.cells[0].text)).toEqual(["Second Try", "Stubborn Gull"]);
-    expect(desk.session.tableText({ as: "csv", hidden: [], delimiter: ";" })).toBe("name;seats\nSecond Try;32\nStubborn Gull;48");
-    expect(desk.session.tableText({ as: "lines", hidden: ["name"], delimiter: "," })).toBe('{"seats":32}\n{"seats":48}\n');
+    expect(desk.session.tableText({ as: "csv", hidden: [], delimiter: ";" })).toEqual({ text: "name;seats\nSecond Try;32\nStubborn Gull;48", notes: [] });
+    expect(desk.session.tableText({ as: "lines", hidden: ["name"], delimiter: "," }).text).toBe('{"seats":32}\n{"seats":48}\n');
     expect(desk.session.tableRowOf({ node: desk.at("boats", 0, "seats") })).toEqual({ row: 1, column: 1 });
     expect(open(desk, desk.at("boats"), { seats: "> 40" }).rows).toBe(1);
     expect(desk.session.tableRowOf({ node: desk.at("boats", 1) }).row).toBe(-1);
     // Saved right after a change, before the table was drawn again.
     desk.edit({ do: "set", node: desk.at("boats", 0, "name"), value: '"Gull"' });
-    expect(desk.session.tableText({ as: "csv", hidden: ["seats"], delimiter: "," })).toBe("name\nGull");
+    expect(desk.session.tableText({ as: "csv", hidden: ["seats"], delimiter: "," }).text).toBe("name\nGull");
     desk.session.open({ text: "[1, 2]", version: 9 });
-    expect(desk.session.tableText({ as: "csv", hidden: [], delimiter: "," })).toBe("");
+    expect(desk.session.tableText({ as: "csv", hidden: [], delimiter: "," }).text).toBe("");
   });
 
   it("exports every format with the digits as they were", () => {
@@ -208,9 +208,51 @@ describe("tables and other notations", () => {
     expect(text("yaml")).toContain("ports:\n  hal:\n    depth: 3.50\n");
     expect(text("types")).toContain("boats: Boat[];");
     expect(JSON.parse(text("schema"))).toMatchObject({ type: "object", required: ["line", "boats", "ports"] });
-    expect(desk.session.export({ format: "csv", options })).toEqual({ text: "name,seats\nStubborn Gull,48\nSecond Try,32", list: "boats" });
+    // A table holds the list only: what stands next to it is named.
+    expect(desk.session.export({ format: "csv", options })).toEqual({ text: "name,seats\nStubborn Gull,48\nSecond Try,32", notes: [{ kind: "beside", count: 2, was: "boats", now: "line" }] });
     expect(text("lines")).toBe('{"name":"Stubborn Gull","seats":48}\n{"name":"Second Try","seats":32}\n');
     expect(text("json", desk.at("ports", "mir"))).toBe('{\n  "depth": 5\n}');
+  });
+
+  it("names what a list for a spreadsheet leaves out", () => {
+    const notes = (source: string, format: ExportFormat) => new Desk(source).session.export({ format, options }).notes;
+    const page = '{"count":3,"next":"abc","events":[{"id":1},{"id":2}]}';
+    for (const format of ["csv", "lines"] as const) {
+      expect(notes(page, format)).toEqual([{ kind: "beside", count: 2, was: "events", now: "count" }]);
+      expect(notes('{"events":[{"id":1}]}', format)).toEqual([{ kind: "rows", count: 1, was: "events", now: "" }]);
+      expect(notes('{"id":1}', format)).toEqual([{ kind: "oneRow", count: 1, was: "", now: "" }]);
+      expect(notes('[{"id":1}]', format)).toEqual([]);
+      expect(new Desk("[]").session.export({ format, options })).toEqual({ text: "", notes: [], empty: true });
+    }
+    expect(new Desk(page).session.export({ format: "json", options }).notes).toEqual([]);
+  });
+
+  it("writes all columns of a wide table, also those that the screen leaves out", () => {
+    const row = `{${Array.from({ length: 700 }, (_, k) => `"c${k}":${k}`).join(",")}}`;
+    const desk = new Desk(`[${row}]`);
+    const { columns, cut } = desk.session.openTable({ source: 0, view: { sort: null, filters: {} } });
+    expect([columns.length, cut]).toEqual([500, true]);
+    const shown = desk.session.tableText({ as: "csv", hidden: ["c1"], delimiter: "," }).text.split("\n");
+    expect(shown[0].split(",")).toHaveLength(699);
+    expect(shown[1].endsWith(",698,699")).toBe(true);
+    expect(desk.session.export({ format: "csv", options }).text.split("\n")[0].split(",")).toHaveLength(700);
+  });
+
+  it("keeps the names and the form of the rows when a table is saved as JSON", () => {
+    const ports = '{"hal":{"at":{"lat":61.20,"lon":-4.9},"depth":3},"mir":{"depth":5}}';
+    const desk = new Desk(ports);
+    desk.session.openTable({ source: 0, view: { sort: { key: "depth", down: true }, filters: {} } });
+    expect(desk.session.tableText({ as: "json", hidden: ["at.lon"], delimiter: "," }).text).toBe('{\n  "mir": {\n    "depth": 5\n  },\n  "hal": {\n    "at": {\n      "lat": 61.20\n    },\n    "depth": 3\n  }\n}');
+    expect(desk.session.tableText({ as: "lines", hidden: [], delimiter: "," }).text).toBe('{"name":"mir","depth":5}\n{"name":"hal","at":{"lat":61.20,"lon":-4.9},"depth":3}\n');
+  });
+
+  it("gives the values that were found as a list, also from JSON Lines", () => {
+    const desk = new Desk('{"a":1.0}\n{"a":"\\ud800"}\n');
+    desk.session.find({ typed: "$" });
+    expect(desk.session.foundText({ as: "values" })).toBe('[\n  [\n    {\n      "a": 1.0\n    },\n    {\n      "a": "\\ud800"\n    }\n  ]\n]');
+    desk.session.find({ typed: "$[*].a" });
+    expect(desk.session.foundText({ as: "values" })).toBe('[\n  1.0,\n  "\\ud800"\n]');
+    expect(desk.session.foundText({ as: "paths" })).toBe("$[0].a\n$[1].a");
   });
 
   it("turns a list into JSON Lines and back", () => {
@@ -244,6 +286,13 @@ describe("tables and other notations", () => {
     ]);
     expect(session.compareRows({ from: result.changes[0].row, to: result.changes[0].row + 1 })).toMatchObject([{ left: '"seats": 32', right: '"seats": 36' }]);
     expect(session.compare({ left: "{", right: "{}", options: { full: false, byPosition: false } }).errors).toMatchObject([{ line: 1 }, null]);
+  });
+
+  it("says when two documents only mean the same, and when a name hides a value", () => {
+    const compare = (left: string, right: string) => new Session().compare({ left, right, options: { full: false, byPosition: false } });
+    expect(compare("[1]", "[1]")).toMatchObject({ added: 0, removed: 0, changed: 0, exact: true, doubled: null });
+    expect(compare('{"a":1,"a":2,"v":1.0,"z":-0}', '{"z":0,"v":1,"a":2}')).toMatchObject({ added: 0, removed: 0, changed: 0, exact: false, doubled: "a" });
+    expect(compare('{"b":2}', '{"b":1,"b":1}')).toMatchObject({ changed: 1, exact: false, doubled: "b" });
   });
 
   it("shows both sides of a difference in full and marks the words that changed", () => {

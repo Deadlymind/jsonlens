@@ -1,6 +1,8 @@
+import { hashDocument, type Hashes } from "./diff";
 import { toPointer, type PathSegment } from "./paths";
 import { compareNumbers, decimal, equalNodes } from "./query";
-import { ARRAY, FALSE, NULL, NUMBER, OBJECT, TEXT, TRUE, childAt, childrenOf, nameOf, nodeAtPath, rawOf, scan, textOf, valueOf, type DocIndex } from "./scan";
+import { ARRAY, FALSE, NULL, NUMBER, OBJECT, TEXT, TRUE, childAt, childrenOf, nameOf, nodeAtPath, rawOf, scan, textOf, type DocIndex } from "./scan";
+import { format } from "./write";
 
 export type TypeName = "object" | "array" | "string" | "integer" | "number" | "boolean" | "null";
 
@@ -105,7 +107,10 @@ function look(doc: DocIndex, node: number, seen: Seen) {
   else seen.bools++;
 }
 
-function describeSeen(seen: Seen, options: InferOptions): SchemaObject {
+const listed = (words: readonly string[]) => `[${words.map((word) => JSON.stringify(word)).join(",")}]`;
+
+/** The members of the schema as JSON text. In text a name such as 10 keeps its place, in an object it would move to the front. */
+function describeSeen(seen: Seen, options: InferOptions): string[] {
   const types: TypeName[] = [];
   if (seen.objects) types.push("object");
   if (seen.arrays) types.push("array");
@@ -114,34 +119,33 @@ function describeSeen(seen: Seen, options: InferOptions): SchemaObject {
   else if (seen.integers) types.push("integer");
   if (seen.bools) types.push("boolean");
   if (seen.nulls) types.push("null");
-  const out: SchemaObject = {};
-  if (types.length) out.type = types.length === 1 ? types[0] : types;
+  const out: string[] = [];
+  if (types.length) out.push(`"type":${types.length === 1 ? JSON.stringify(types[0]) : listed(types)}`);
   if (seen.texts) {
     const [format] = seen.formats ?? [];
     const few = options.choices && seen.choices !== null && seen.texts >= 6 && seen.choices.size <= seen.texts / 3 && seen.choices.size > 1;
-    if (options.formats && format) out.format = format;
-    else if (few && seen.choices && types.length === 1) out.enum = [...seen.choices.keys()].sort();
+    if (options.formats && format) out.push(`"format":${JSON.stringify(format)}`);
+    else if (few && seen.choices && types.length === 1) out.push(`"enum":${listed([...seen.choices.keys()].sort())}`);
   }
   if (seen.objects) {
-    const properties: SchemaObject = {};
-    for (const [name, member] of seen.members) Object.defineProperty(properties, name, { value: describeSeen(member.seen, options), enumerable: true, writable: true, configurable: true });
-    if (seen.members.size) out.properties = properties;
-    const required = [...seen.members].filter(([, member]) => member.count === seen.objects).map(([name]) => name);
-    if (required.length) out.required = required;
-    if (options.closed) out.additionalProperties = false;
+    const members = [...seen.members];
+    if (members.length) out.push(`"properties":{${members.map(([name, member]) => `${JSON.stringify(name)}:{${describeSeen(member.seen, options).join(",")}}`).join(",")}}`);
+    const required = members.filter(([, member]) => member.count === seen.objects).map(([name]) => name);
+    if (required.length) out.push(`"required":${listed(required)}`);
+    if (options.closed) out.push('"additionalProperties":false');
   }
   if (seen.arrays && seen.items) {
     const items = describeSeen(seen.items, options);
-    if (Object.keys(items).length) out.items = items;
+    if (items.length) out.push(`"items":{${items.join(",")}}`);
   }
   return out;
 }
 
-/** A JSON Schema (draft 2020-12) that fits the data. */
-export function inferSchema(doc: DocIndex, node = 0, options: InferOptions = { formats: true, choices: true, closed: false }): SchemaObject {
+/** A JSON Schema (draft 2020-12) that fits the data, as text. */
+export function schemaText(doc: DocIndex, node = 0, options: InferOptions = { formats: true, choices: true, closed: false }): string {
   const seen = nothingSeen();
   look(doc, node, seen);
-  return { $schema: "https://json-schema.org/draft/2020-12/schema", ...describeSeen(seen, options) };
+  return format(scan(`{${['"$schema":"https://json-schema.org/draft/2020-12/schema"', ...describeSeen(seen, options)].join(",")}}`), "2");
 }
 
 // ---- check data against a schema ----
@@ -171,7 +175,7 @@ export interface Checked {
   /** Rules of the schema that this checker does not know, so that nobody relies on them. */
   skipped: string[];
   /** Mistakes in the schema itself. */
-  problems: { at: string; what: "pattern" | "reference" | "type"; text: string }[];
+  problems: { at: string; what: "pattern" | "reference" | "address" | "type"; text: string }[];
 }
 
 const KNOWN = new Set(
@@ -203,26 +207,33 @@ const typeOfNode = (doc: DocIndex, node: number): TypeName => {
 
 const isSchema = (value: Json | undefined): value is SchemaObject | boolean => typeof value === "boolean" || (typeof value === "object" && value !== null && !Array.isArray(value));
 const isObject = (value: Json | undefined): value is SchemaObject => typeof value === "object" && value !== null && !Array.isArray(value);
-const words = (value: Json) => {
-  const text = JSON.stringify(value);
-  return text.length > 60 ? `${text.slice(0, 60)}…` : text;
+/** The beginning of a value as it is written in the schema. */
+const shown = (schema: DocIndex, node: number) => {
+  const text = schema.kind[node] > ARRAY ? rawOf(schema, node) : format(schema, "min", { node });
+  return text.length > 60 ? `${text.slice(0, 60).replace(/[\uD800-\uDBFF]$/, "")}…` : text;
 };
 
 const MAX_FAULTS = 1000;
 
 class Checker {
   private patterns = new Map<string, RegExp | null>();
-  private equals = new Map<Json, DocIndex>();
   private active = new Set<string>();
   private ids = new Map<object, number>();
   private anchors: Map<string, SchemaObject> | null = null;
+  private hashes: Hashes | null = null;
   skipped = new Set<string>();
   problems: Checked["problems"] = [];
 
   constructor(
     private doc: DocIndex,
-    private root: Json,
+    private schema: Schema,
   ) {}
+
+  /** Where the value of a rule stands in the text of the schema: numbers count as they are written there, not as a double. */
+  private literal(schema: SchemaObject, rule: string): number {
+    const at = this.schema.places.get(schema);
+    return at === undefined ? -1 : childAt(this.schema.doc, at, rule);
+  }
 
   private problem(at: string, what: Checked["problems"][number]["what"], text: string) {
     if (this.problems.length < 50 && !this.problems.some((one) => one.at === at && one.text === text)) this.problems.push({ at, what, text });
@@ -246,29 +257,29 @@ class Checker {
     return made;
   }
 
-  private isEqual(node: number, value: Json): boolean {
-    let other = this.equals.get(value);
-    if (!other) {
-      other = scan(JSON.stringify(value));
-      this.equals.set(value, other);
-    }
-    return equalNodes(this.doc, node, other, 0);
+  private isEqual(node: number, literal: number): boolean {
+    return equalNodes(this.doc, node, this.schema.doc, literal);
   }
 
   private follow(ref: string, at: string): SchemaObject | boolean | null {
     if (!ref.startsWith("#")) {
-      this.problem(at, "reference", ref);
+      this.problem(at, "address", ref);
       return null;
     }
-    let target: Json | undefined = this.root;
-    const place = decodeURIComponent(ref.slice(1));
+    let target: Json | undefined = this.schema.root;
+    let place = ref.slice(1);
+    try {
+      place = decodeURIComponent(place);
+    } catch {
+      // A stray % is no escape: take the reference as it stands there.
+    }
     if (place.startsWith("/")) {
       for (const part of place.split("/").slice(1)) {
         const key = part.replaceAll("~1", "/").replaceAll("~0", "~");
         target = Array.isArray(target) ? target[Number(key)] : isObject(target) && Object.hasOwn(target, key) ? target[key] : undefined;
       }
     } else if (place) {
-      this.anchors ??= collectAnchors(this.root);
+      this.anchors ??= collectAnchors(this.schema.root);
       target = this.anchors.get(place);
     }
     if (isSchema(target)) return target;
@@ -311,7 +322,7 @@ class Checker {
     if (schema.type !== undefined) {
       const wanted = (Array.isArray(schema.type) ? schema.type : [schema.type]).filter((type): type is TypeName => {
         const known = typeof type === "string" && TYPES.has(type);
-        if (!known) this.problem(`${at}/type`, "type", words(type));
+        if (!known) this.problem(`${at}/type`, "type", typeof type === "string" ? `"${type}"` : shown(this.schema.doc, this.literal(schema, "type")));
         return known;
       });
       const actual = typeOfNode(doc, node);
@@ -321,8 +332,14 @@ class Checker {
         return;
       }
     }
-    if (Array.isArray(schema.enum) && !schema.enum.some((choice) => this.isEqual(node, choice))) say("enum", { wanted: schema.enum.slice(0, 12).map(words).join(", ") + (schema.enum.length > 12 ? ", …" : "") });
-    if (schema.const !== undefined && !this.isEqual(node, schema.const)) say("const", { wanted: words(schema.const) });
+    if (Array.isArray(schema.enum)) {
+      const choices = childrenOf(this.schema.doc, this.literal(schema, "enum"));
+      if (!choices.some((choice) => this.isEqual(node, choice))) say("enum", { wanted: choices.slice(0, 12).map((choice) => shown(this.schema.doc, choice)).join(", ") + (choices.length > 12 ? ", …" : "") });
+    }
+    if (schema.const !== undefined) {
+      const wanted = this.literal(schema, "const");
+      if (!this.isEqual(node, wanted)) say("const", { wanted: shown(this.schema.doc, wanted) });
+    }
 
     if (kind === NUMBER) this.numbers(node, schema, say);
     else if (kind === TEXT) this.texts(node, schema, at, say);
@@ -334,18 +351,20 @@ class Checker {
 
   private numbers(node: number, schema: SchemaObject, say: (rule: string, more?: Partial<Fault>) => void) {
     const written = rawOf(this.doc, node);
-    const against = (limit: number) => compareNumbers(written, String(limit));
-    const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf } = schema;
-    // Draft 4 had true and false for the exclusive limits.
-    if (typeof minimum === "number") {
-      if (exclusiveMinimum === true ? against(minimum) <= 0 : against(minimum) < 0) say(exclusiveMinimum === true ? "exclusiveMinimum" : "minimum", { wanted: String(minimum) });
-    }
-    if (typeof maximum === "number") {
-      if (exclusiveMaximum === true ? against(maximum) >= 0 : against(maximum) > 0) say(exclusiveMaximum === true ? "exclusiveMaximum" : "maximum", { wanted: String(maximum) });
-    }
-    if (typeof exclusiveMinimum === "number" && against(exclusiveMinimum) <= 0) say("exclusiveMinimum", { wanted: String(exclusiveMinimum) });
-    if (typeof exclusiveMaximum === "number" && against(exclusiveMaximum) >= 0) say("exclusiveMaximum", { wanted: String(exclusiveMaximum) });
-    if (typeof multipleOf === "number" && multipleOf > 0 && !isMultiple(written, String(multipleOf))) say("multipleOf", { wanted: String(multipleOf) });
+    /** A limit as it is written in the schema. Draft 4 had true and false for the exclusive ones. */
+    const limit = (rule: string) => (typeof schema[rule] === "number" ? rawOf(this.schema.doc, this.literal(schema, rule)) : null);
+    const against = (rule: string, breaks: (order: number) => boolean, name = rule) => {
+      const wanted = limit(rule);
+      if (wanted !== null && breaks(compareNumbers(written, wanted))) say(name, { wanted });
+    };
+    if (schema.exclusiveMinimum === true) against("minimum", (order) => order <= 0, "exclusiveMinimum");
+    else against("minimum", (order) => order < 0);
+    if (schema.exclusiveMaximum === true) against("maximum", (order) => order >= 0, "exclusiveMaximum");
+    else against("maximum", (order) => order > 0);
+    against("exclusiveMinimum", (order) => order <= 0);
+    against("exclusiveMaximum", (order) => order >= 0);
+    const step = limit("multipleOf");
+    if (step !== null && compareNumbers(step, "0") > 0 && !isMultiple(written, step)) say("multipleOf", { wanted: step });
   }
 
   private texts(node: number, schema: SchemaObject, at: string, say: (rule: string, more?: Partial<Fault>) => void) {
@@ -380,10 +399,11 @@ class Checker {
       else if (rest !== undefined) faults.push(...this.check(item, rest, `${at}/${Array.isArray(schema.items) ? "additionalItems" : "items"}`));
     });
     if (schema.uniqueItems === true) {
+      // Equal values have equal hashes, however they are written. The others need no look at all.
+      const { a, b } = (this.hashes ??= hashDocument(doc));
       const seen = new Map<string, number[]>();
       items.forEach((item, k) => {
-        // Compare only what has the same kind and size.
-        const group = `${doc.kind[item]}:${doc.size[item]}:${doc.kind[item] > ARRAY && doc.kind[item] !== NUMBER ? rawOf(doc, item) : ""}`;
+        const group = `${a[item]}:${b[item]}`;
         const others = seen.get(group) ?? [];
         const twin = others.find((other) => equalNodes(doc, items[other], doc, item));
         if (twin !== undefined) faults.push({ node: item, rule: "uniqueItems", at: `${at}/uniqueItems`, other: String(twin) });
@@ -426,7 +446,7 @@ class Checker {
         else faults.push(...this.check(child, schema.additionalProperties, `${at}/additionalProperties`));
       }
       if (schema.propertyNames !== undefined) {
-        const alone = new Checker(scan(JSON.stringify(name)), this.root);
+        const alone = new Checker(scan(JSON.stringify(name)), this.schema);
         if (alone.check(0, schema.propertyNames, `${at}/propertyNames`).length) faults.push({ node: child, rule: "propertyNames", at: `${at}/propertyNames`, name });
       }
     }
@@ -466,6 +486,30 @@ class Checker {
   }
 }
 
+/** A schema as values to walk through, and where each of its objects and lists stands in the text. */
+interface Schema {
+  doc: DocIndex;
+  root: Json;
+  places: Map<object, number>;
+}
+
+function readSchema(doc: DocIndex): Schema {
+  const places = new Map<object, number>();
+  const read = (node: number): Json => {
+    if (doc.kind[node] > ARRAY) return JSON.parse(rawOf(doc, node)) as Json;
+    const children = childrenOf(doc, node);
+    let made: Json[] | SchemaObject;
+    if (doc.kind[node] === ARRAY) made = children.map(read);
+    else {
+      made = {};
+      for (const child of children) Object.defineProperty(made, nameOf(doc, child) as string, { value: read(child), enumerable: true, writable: true, configurable: true });
+    }
+    places.set(made, node);
+    return made;
+  };
+  return { doc, root: read(0), places };
+}
+
 function collectAnchors(root: Json): Map<string, SchemaObject> {
   const found = new Map<string, SchemaObject>();
   const stack: Json[] = [root];
@@ -494,9 +538,9 @@ function isMultiple(written: string, step: string): boolean {
 
 /** Check a document against a schema. The schema is an index too: it must be valid JSON, and an object or true/false. */
 export function checkDocument(doc: DocIndex, schema: DocIndex, limit = MAX_FAULTS): Checked {
-  const root = valueOf(schema, 0) as Json;
-  const checker = new Checker(doc, root);
-  const faults = doc.length ? checker.check(0, root, "#") : [];
+  const read = readSchema(schema);
+  const checker = new Checker(doc, read);
+  const faults = doc.length ? checker.check(0, read.root, "#") : [];
   const seen = new Set<string>();
   // The same rule can be reached in two ways, for instance through allOf and $ref.
   const once = faults.filter((fault) => {

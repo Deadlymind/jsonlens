@@ -4,6 +4,7 @@ import { applyPatches, invertPatches, mapOffset, type Patch } from "./json/patch
 import type { PathSegment } from "./json/paths";
 import type { Detail, FindResult, Hint, Summary } from "./json/session";
 import type { Fix } from "./json/mend";
+import { inEnglish, type Said } from "./json/said";
 import type { Indent } from "./json/write";
 import { EngineError } from "./protocol";
 
@@ -30,6 +31,8 @@ export interface DocState {
   /** What is known about the text. Belongs to an older version while `reading` is true. */
   summary: Summary | null;
   reading: boolean;
+  /** Something that takes longer than a moment: somebody has to hear that it goes on. */
+  slow: "reading" | "changing" | null;
   selection: Detail | null;
   /** Who made the selection. The number grows each time, also when the same value is chosen again. */
   chosen: { by: Origin; count: number };
@@ -71,6 +74,8 @@ interface Step {
 
 /** Half a word is a broken document. Only a pause makes it worth telling. */
 const PATIENCE = 700;
+/** After so many milliseconds something is slow. */
+const MOMENT = 300;
 const MOST_STEPS = 400;
 /** Characters that all steps together may keep. */
 const MOST_KEPT = 120_000_000;
@@ -104,6 +109,7 @@ export class JsonDocument {
     name: "",
     summary: null,
     reading: false,
+    slow: null,
     selection: null,
     chosen: { by: "load", count: 0 },
     rows: 0,
@@ -120,6 +126,7 @@ export class JsonDocument {
   /** Where the selected entry starts in the text. */
   private at = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private clock: ReturnType<typeof setTimeout> | null = null;
   private current: Promise<void> = Promise.resolve();
   private choice = 0;
   private search = 0;
@@ -150,6 +157,32 @@ export class JsonDocument {
   private set(next: Partial<DocState>) {
     this.state = { ...this.state, ...next };
     for (const listener of this.listeners) listener();
+  }
+
+  /** From now on something is going on. What is known about a document that is gone must not stay for long. */
+  private start(what: "reading" | "changing", another = false) {
+    if (this.clock) clearTimeout(this.clock);
+    this.clock = setTimeout(() => {
+      this.clock = null;
+      this.set(another ? { slow: what, summary: null, selection: null, rows: 0 } : { slow: what });
+    }, MOMENT);
+  }
+
+  private done(): null {
+    if (this.clock) clearTimeout(this.clock);
+    this.clock = null;
+    return null;
+  }
+
+  /** Work out a change. When that takes a while, the page says so. */
+  async working<T>(work: () => Promise<T>): Promise<T> {
+    this.start("changing");
+    try {
+      return await work();
+    } finally {
+      this.done();
+      if (this.state.slow === "changing") this.set({ slow: null });
+    }
   }
 
   // ---- opening ----
@@ -198,6 +231,7 @@ export class JsonDocument {
     this.trail = [];
     this.announce = "load";
     this.tell([{ from: 0, to: old.length, insert: text }], "load");
+    this.start("reading", true);
     this.set({ version, length: text.length, name, reading: true, touched: false, finding: null, ...this.steps() });
     this.plan(0);
     await this.settled();
@@ -212,6 +246,7 @@ export class JsonDocument {
     this.engine.open(text, this.meta.hint, version).catch(() => undefined);
     this.announce = "load";
     this.tell([{ from: 0, to: old.length, insert: text }], "load");
+    this.start("reading", true);
     this.set({ version, length: text.length, name: this.meta.name, reading: true, touched, finding: null, ...this.steps() });
     this.plan(0, path);
   }
@@ -274,6 +309,8 @@ export class JsonDocument {
     else this.engine.ask("change", plan === undefined ? { patches: [...patches], version } : { plan, version }).catch(() => undefined);
     if (origin !== "text") this.announce = origin;
     this.tell(patches, origin);
+    // Whoever types sees the text itself, and does not want to be told at every pause.
+    if (origin !== "text") this.start("reading");
     this.set({ version, length: this.text.length, name: this.meta.name, reading: true, touched: true, ...this.steps() });
     // Reading a long text again after every key would make typing slow.
     if (origin !== "text") this.plan(0);
@@ -327,7 +364,7 @@ export class JsonDocument {
     await this.settled();
     const node = this.state.selection?.node ?? 0;
     const { version } = this.state;
-    const { plan, patches, select } = await this.engine.ask("edit", make(node));
+    const { plan, patches, select } = await this.working(() => this.engine.ask("edit", make(node)));
     if (version !== this.state.version) return;
     this.apply(patches, { ...options, plan, select });
     await this.settled();
@@ -336,7 +373,7 @@ export class JsonDocument {
   async reformat(indent: Indent, sort: boolean, label: string): Promise<boolean> {
     await this.settled();
     const { version } = this.state;
-    const { plan, patches } = await this.engine.ask("reformat", { indent, sort });
+    const { plan, patches } = await this.working(() => this.engine.ask("reformat", { indent, sort }));
     if (version !== this.state.version) return false;
     if (!patches.length) return false;
     // Everything moves: stay with the value that is selected now.
@@ -350,7 +387,7 @@ export class JsonDocument {
   async relist(to: "lines" | "list", label: string): Promise<void> {
     await this.settled();
     const { version } = this.state;
-    const { plan, patches } = await this.engine.ask("relist", { to });
+    const { plan, patches } = await this.working(() => this.engine.ask("relist", { to }));
     if (version !== this.state.version) return;
     const path = this.state.selection?.path;
     const name = this.meta.name.replace(/\.(jsonl|ndjson|json)$/i, "") || "document";
@@ -362,9 +399,9 @@ export class JsonDocument {
   async mend(label: string): Promise<Fix[]> {
     await this.settled();
     const { version } = this.state;
-    const { plan, patches, select, fixes } = await this.engine.ask("mend");
+    const { plan, patches, select, fixes, lines } = await this.working(() => this.engine.ask("mend"));
     if (version !== this.state.version) return [];
-    this.apply(patches, { origin: "tool", label, plan, select, meta: { hint: "json", name: this.meta.name.replace(/\.(jsonc|json5)$/i, ".json") } });
+    this.apply(patches, { origin: "tool", label, plan, select, meta: { hint: lines ? "lines" : "json", name: lines ? this.meta.name : this.meta.name.replace(/\.(jsonc|json5|jsonl|ndjson)$/i, ".json") } });
     await this.settled();
     return fixes;
   }
@@ -422,13 +459,13 @@ export class JsonDocument {
       this.choice++;
       const { announce } = this;
       this.announce = null;
-      this.set({ summary, selection, reading: false, rows, folds: this.state.folds + 1, limited: false, chosen: announce ? { by: announce, count: this.state.chosen.count + 1 } : this.state.chosen });
+      this.set({ summary, selection, reading: false, slow: this.done(), rows, folds: this.state.folds + 1, limited: false, chosen: announce ? { by: announce, count: this.state.chosen.count + 1 } : this.state.chosen });
       const { finding } = this.state;
       if (finding) await this.find(finding.typed, true);
     } catch (error) {
       if (late()) return;
-      const message = error instanceof EngineError ? error.trouble.message : "Something went wrong.";
-      this.set({ reading: false, selection: null, rows: 0, summary: failed(this.state.version, this.text.length, message) });
+      const said = error instanceof EngineError ? error.trouble.said : { key: "Something went wrong." };
+      this.set({ reading: false, slow: this.done(), selection: null, rows: 0, summary: failed(this.state.version, this.text.length, said) });
     }
   }
 
@@ -514,12 +551,13 @@ export class JsonDocument {
 
   close() {
     if (this.timer) clearTimeout(this.timer);
+    this.done();
     this.engine.close();
   }
 }
 
 /** What is shown when even reading failed, for instance for lack of memory. */
-const failed = (version: number, length: number, message: string): Summary => ({
+const failed = (version: number, length: number, said: Said): Summary => ({
   version,
   empty: false,
   size: length,
@@ -530,7 +568,7 @@ const failed = (version: number, length: number, message: string): Summary => ({
   arrays: 0,
   rows: 0,
   lines: false,
-  faults: [{ message, offset: 0, line: 1, column: 1 }],
+  faults: [{ said, message: inEnglish(said), offset: 0, line: 1, column: 1 }],
   faultCount: 1,
   read: 0,
   length,

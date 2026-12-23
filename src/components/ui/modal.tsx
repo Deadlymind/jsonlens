@@ -2,13 +2,20 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
-/** A dialog of the browser: it keeps the focus, closes with Escape and gives the focus back. */
-export function Modal({ title, onClose, children, className = "", commands = false }: { title: string; onClose: () => void; children: ReactNode; className?: string; commands?: boolean }) {
+/**
+ * A dialog of the browser: it keeps the focus, closes with Escape and gives the focus back. A press beside it closes it
+ * too, unless `holds` says that somebody has written something in it.
+ */
+export function Modal({ title, onClose, children, className = "", commands = false, holds }: { title: string; onClose: () => void; children: ReactNode; className?: string; commands?: boolean; holds?: () => boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
     const element = dialog.current;
-    if (!element?.open) element?.showModal();
+    if (element && !element.open) {
+      element.showModal();
+      // The browser would put the keyboard on the first button, which is Close.
+      (element.querySelector<HTMLElement>("[data-focus]") ?? element.querySelector<HTMLElement>("form :is(input, textarea, button)"))?.focus();
+    }
     return () => element?.close();
   }, []);
   return (
@@ -22,7 +29,7 @@ export function Modal({ title, onClose, children, className = "", commands = fal
       }}
       onPointerDown={(event) => {
         // Outside of the sheet is still the dialog itself.
-        if (event.target === event.currentTarget) event.currentTarget.close();
+        if (event.target === event.currentTarget && !holds?.()) event.currentTarget.close();
       }}
     >
       <div className="dialog-body">

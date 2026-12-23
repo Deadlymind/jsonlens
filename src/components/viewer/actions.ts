@@ -1,3 +1,4 @@
+import { sayRead } from "@/components/ui/say-read";
 import { t } from "@/i18n";
 import { copy, toast } from "@/kit";
 import { attempt } from "@/lib/attempt";
@@ -5,7 +6,7 @@ import type { JsonDocument, Origin } from "@/lib/document";
 import { NOTATIONS, type Notation } from "@/lib/files";
 import { asJson } from "@/lib/incoming";
 import { toDotPath, toJsonPath, toPointer } from "@/lib/json/paths";
-import { ARRAY } from "@/lib/json/scan";
+import { ARRAY, NUMBER } from "@/lib/json/scan";
 import { typedOver } from "@/lib/json/typed";
 import type { Indent } from "@/lib/json/write";
 import { pathLabel } from "@/lib/words";
@@ -53,7 +54,10 @@ export async function typeOver(doc: JsonDocument, typed: string, origin: Origin)
   if (!selection) return;
   const value = typedOver(typed, selection);
   if (value === selection.raw) return;
-  await attempt(() => doc.edit((node) => ({ do: "set", node, value }), { origin, label: t("Change {name}", { name: pathLabel(selection.path) }) }));
+  const name = pathLabel(selection.path);
+  const done = await attempt(() => doc.edit((node) => ({ do: "set", node, value }), { origin, label: t("Change {name}", { name }) }));
+  // 1,5 is no number in JSON. Whoever wanted one has to hear that it is a text now.
+  if (done && selection.kind === NUMBER && value[0] === '"' && typed.trim()[0] !== '"') sayWithUndo(doc, t("{name} is a text now, not a number. JSON writes a number like 1.5 or -20.", { name }));
 }
 
 export async function renameValue(doc: JsonDocument, name: string, origin: Origin): Promise<void> {
@@ -130,6 +134,7 @@ export async function readAs(doc: JsonDocument, notation: Notation): Promise<voi
     const label = t("Read as {format}", { format: NOTATIONS[notation] });
     doc.apply([{ from: 0, to: text.length, insert: read.text }], { origin: "tool", label, select: 0, meta: { hint: "json", name: read.name } });
     sayWithUndo(doc, label);
+    if (read.notes.length) sayRead({ name }, read);
   });
 }
 

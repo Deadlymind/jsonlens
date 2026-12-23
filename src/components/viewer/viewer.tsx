@@ -215,6 +215,7 @@ export function Viewer() {
                   className="mended-bar"
                   fixes={mended.fixes}
                   onClose={() => setMended(null)}
+                  onShow={desk.showText}
                   onUndo={() => {
                     doc.undo();
                     setMended(null);

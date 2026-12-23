@@ -1,10 +1,13 @@
 import { Annotation, Compartment, EditorSelection, EditorState, type Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { openSearchPanel } from "@codemirror/search";
+import { getSearchQuery, openSearchPanel, searchPanelOpen } from "@codemirror/search";
 import { t } from "@/i18n";
+import { toast } from "@/kit";
 import type { Change, JsonDocument } from "@/lib/document";
 import { partAround, partBeside, type Part } from "@/lib/json/parts";
-import type { Patch } from "@/lib/json/patches";
+import { mapOffset, type Patch } from "@/lib/json/patches";
+import { countLabel } from "@/lib/words";
+import { allHits, hitAfter, hitBefore, replacementOf } from "./far-search";
 import { setMarks, type Marks } from "./marks";
 import { baseFor, mannerOf, type Manner } from "./setup";
 
@@ -53,6 +56,8 @@ export class DocumentLink {
         this.sent(transactions);
       },
     });
+    this.view.dom.addEventListener("click", this.farClick, true);
+    this.view.dom.addEventListener("keydown", this.farKey, true);
     this.stop = [doc.watch(this.changed), doc.subscribe(this.later)];
     this.later();
   }
@@ -96,6 +101,16 @@ export class DocumentLink {
     });
   }
 
+  /** Put the present part into the editor. The search panel stays open. */
+  private fill(place: number) {
+    if (searchPanelOpen(this.view.state)) {
+      const { from, to } = this.part;
+      const text = this.full ? this.doc.text : this.doc.text.slice(from, to);
+      this.view.dispatch({ changes: { from: 0, to: this.view.state.doc.length, insert: text }, selection: EditorSelection.cursor(Math.max(0, Math.min(text.length, place - from))), annotations: told.of(true) });
+    } else this.view.setState(this.fresh(place));
+    this.tellPart();
+  }
+
   // ---- from the editor to the document ----
 
   private sent(transactions: readonly Transaction[]) {
@@ -131,8 +146,7 @@ export class DocumentLink {
     const all = patches.length === 1 && only.from === 0 && only.to >= this.view.state.doc.length;
     if (all || !this.full || this.doc.text.length > WHOLE) {
       this.cut(Math.min(this.doc.text.length, patches[0].from));
-      this.view.setState(this.fresh(patches[0].from));
-      this.tellPart();
+      this.fill(patches[0].from);
       return;
     }
     this.part = { ...this.part, to: this.doc.text.length };
@@ -176,8 +190,7 @@ export class DocumentLink {
   private goTo(place: number, entry = place) {
     if (place < this.part.from || place > this.part.to) {
       this.cut(place);
-      this.view.setState(this.fresh(place));
-      this.tellPart();
+      this.fill(place);
     }
     const { view } = this;
     const keep = (at: number) => Math.max(0, Math.min(view.state.doc.length, at - this.part.from));
@@ -191,6 +204,78 @@ export class DocumentLink {
       effects: inSight ? [] : EditorView.scrollIntoView(keep(entry), { y: "center" }),
       annotations: told.of(true),
     });
+  }
+
+  // ---- searching a document that is only there in part ----
+
+  private farClick = (event: MouseEvent) => {
+    if (event.target instanceof Element) this.far(event, event.target.closest("button")?.name);
+  };
+
+  private farKey = (event: KeyboardEvent) => {
+    const { key, shiftKey, target } = event;
+    const field = target instanceof HTMLInputElement ? target.name : "";
+    if (event.isComposing) return;
+    if (key === "F3" || (key.toLowerCase() === "g" && (event.ctrlKey || event.metaKey)) || (key === "Enter" && field === "search")) this.far(event, shiftKey ? "prev" : "next");
+    else if (key === "Enter" && field === "replace") this.far(event, "replace");
+  };
+
+  /** The search panel of the editor would only look through the part that is there: do it for the whole document. */
+  private far(event: Event, what: string | undefined) {
+    if (this.full || (what !== "next" && what !== "prev" && what !== "replace" && what !== "replaceAll")) return;
+    const query = getSearchQuery(this.view.state);
+    if (!query.valid) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void this.doc.working(async () => {
+      const { text } = this.doc;
+      const still = () => this.doc.text === text;
+      const { from, to } = this.view.state.selection.main;
+      const start = from + this.part.from;
+      const end = to + this.part.from;
+      if (what === "replaceAll") {
+        const hits = await allHits(text, query, still);
+        if (hits.length) this.replaceFar(hits.map((hit) => ({ from: hit.from, to: hit.to, insert: replacementOf(query, hit) })), start);
+        toast.info(hits.length ? countLabel(hits.length, "One place in the whole document was replaced.", "{count} places in the whole document were replaced.") : t("No matches"), { id: "change" });
+        return;
+      }
+      let place = end;
+      if (what === "replace") {
+        const here = await hitAfter(text, query, start, still);
+        if (here && here.from === start && here.to === end) {
+          const insert = replacementOf(query, here);
+          this.replaceFar([{ from: start, to: end, insert }], start);
+          place = start + insert.length;
+        } else place = start;
+      }
+      const now = this.doc.text;
+      const hit = what === "prev" ? await hitBefore(now, query, start) : await hitAfter(now, query, place);
+      if (this.doc.text !== now) return;
+      if (hit) this.showHit(hit.from, hit.to);
+      else toast.info(t("No matches"), { id: "change" });
+    });
+  }
+
+  /** Change the document, and keep the reader where he is. */
+  private replaceFar(patches: Patch[], place: number) {
+    const stay = mapOffset(patches, place);
+    this.sending = true;
+    try {
+      this.doc.apply(patches, { origin: "text", label: t("Replace"), select: stay < 0 ? place : stay });
+    } finally {
+      this.sending = false;
+    }
+    this.cut(Math.min(this.doc.text.length, stay < 0 ? place : stay));
+    this.fill(stay < 0 ? place : stay);
+  }
+
+  private showHit(from: number, to: number) {
+    if (from < this.part.from || to > this.part.to) {
+      this.cut(from);
+      this.fill(from);
+    }
+    const start = from - this.part.from;
+    this.view.dispatch({ selection: EditorSelection.single(start, Math.min(to - this.part.from, this.view.state.doc.length)), effects: EditorView.scrollIntoView(start, { y: "center" }), userEvent: "select.search" });
   }
 
   // ---- for the page ----
@@ -209,9 +294,8 @@ export class DocumentLink {
     const next = partBeside(this.doc.text, this.part, way, PART);
     const place = way > 0 ? next.from : next.to;
     this.part = next;
-    this.view.setState(this.fresh(place));
+    this.fill(place);
     this.view.dispatch({ effects: EditorView.scrollIntoView(place - next.from, { y: way > 0 ? "start" : "end" }), annotations: told.of(true) });
-    this.tellPart();
     this.later();
   }
 
@@ -224,6 +308,8 @@ export class DocumentLink {
     cancelAnimationFrame(this.frame);
     window.clearTimeout(this.caretTimer);
     for (const stop of this.stop) stop();
+    this.view.dom.removeEventListener("click", this.farClick, true);
+    this.view.dom.removeEventListener("keydown", this.farKey, true);
     this.view.destroy();
   }
 }

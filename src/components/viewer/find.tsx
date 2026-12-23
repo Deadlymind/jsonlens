@@ -5,7 +5,7 @@ import { Menu, MenuItem } from "@/components/ui/menu";
 import { t } from "@/i18n";
 import type { Suggestion } from "@/lib/json/suggest";
 import { useDocument } from "@/lib/use-document";
-import { countLabel, numberLabel } from "@/lib/words";
+import { countLabel, numberLabel, say } from "@/lib/words";
 import { stampOf, useAnswer, useDesk } from "./desk";
 
 const SUGGEST: [] = [];
@@ -73,9 +73,10 @@ export function Find() {
 
   const result = finding && draft === null ? finding.result : null;
   const count = result?.count ?? 0;
+  const wrong = result?.error ? say(result.error.said) : null;
   const said = !result
     ? ""
-    : result.error
+    : wrong
       ? t("Not a JSONPath yet")
       : result.computed
         ? `= ${result.computed.map((one) => numberLabel(one)).join(", ")}`
@@ -83,7 +84,7 @@ export function Find() {
           ? t("No matches")
           : finding && finding.at >= 0
             ? t("{at} of {count}", { at: numberLabel(finding.at + 1), count: numberLabel(count) + (result.truncated ? "+" : "") })
-            : countLabel(count, "{count} match", "{count} matches", result.truncated);
+            : countLabel(count, "{count} match", "{count} matches", { plus: result.truncated });
 
   return (
     <search className="find">
@@ -100,7 +101,8 @@ export function Find() {
         autoComplete="off"
         autoCapitalize="off"
         dir="ltr"
-        aria-invalid={result?.error ? true : undefined}
+        aria-invalid={wrong ? true : undefined}
+        aria-describedby={wrong ? "find-reason" : undefined}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) {
@@ -113,6 +115,11 @@ export function Find() {
         }}
       />
       <output aria-live="polite">{said}</output>
+      {wrong ? (
+        <p className="find-reason" id="find-reason">
+          {wrong}
+        </p>
+      ) : null}
       {typed ? (
         <>
           <button type="button" className="icon-btn" aria-label="Previous match" title="Previous match" disabled={!count} onClick={() => void doc.step(-1)}>

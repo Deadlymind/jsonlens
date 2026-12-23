@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { toJsonPath } from "./paths";
-import { pathOf, scan } from "./scan";
+import { pathOf, scan, type DocIndex } from "./scan";
 import { dice, randomValue } from "./test-values";
-import { checkDocument, inferSchema, isWhole, ruleNode } from "./schema";
+import { checkDocument, isWhole, ruleNode, schemaText, type InferOptions } from "./schema";
 
+const inferSchema = (doc: DocIndex, node?: number, options?: InferOptions) => JSON.parse(schemaText(doc, node, options)) as Record<string, unknown>;
 const check = (value: unknown, schema: unknown) => {
   const doc = scan(typeof value === "string" && value.startsWith("raw:") ? value.slice(4) : JSON.stringify(value));
   return { ...checkDocument(doc, scan(JSON.stringify(schema))), doc };
@@ -92,6 +93,38 @@ describe("checking data", () => {
     expect(rules("raw:12345678901234567891", { multipleOf: 2 })).toEqual(["$ multipleOf"]);
     expect(rules("raw:5.0", { type: "integer" })).toEqual([]);
     expect(rules("raw:5", { minimum: 5, exclusiveMinimum: true })).toEqual(["$ exclusiveMinimum"]);
+    // The numbers of the schema count digit by digit as well.
+    const said = (document: string, schema: string) => checkDocument(scan(document), scan(schema)).faults.map(({ rule, wanted }) => [rule, wanted]);
+    for (const [keyword, schema] of [
+      ["const", '{"const":12345678901234567891}'],
+      ["enum", '{"enum":[1,12345678901234567891]}'],
+      ["maximum", '{"maximum":12345678901234567891}'],
+      ["minimum", '{"minimum":12345678901234567891}'],
+      ["multipleOf", '{"multipleOf":12345678901234567891}'],
+    ])
+      expect([keyword, said("12345678901234567891", schema)]).toEqual([keyword, []]);
+    expect(said("12345678901234567890", '{"const":12345678901234567891}')).toEqual([["const", "12345678901234567891"]]);
+    expect(said("9007199254740993", '{"maximum":9007199254740992}')).toEqual([["maximum", "9007199254740992"]]);
+    expect(said("0.1", '{"minimum":0.1000000000000000000001}')).toEqual([["minimum", "0.1000000000000000000001"]]);
+    expect(said("1", '{"const":1.0}')).toEqual([]);
+  });
+
+  it("knows a text again, however it is written", () => {
+    const faults = (document: string, schema: string) => checkDocument(scan(document), scan(schema)).faults.map(({ rule }) => rule);
+    expect(faults('["a","\\u0061"]', '{"uniqueItems":true}')).toEqual(["uniqueItems"]);
+    expect(faults('[{"a":1,"b":2.0},{"b":2,"a":1}]', '{"uniqueItems":true}')).toEqual(["uniqueItems"]);
+    expect(faults('["1",1,true,null,"null"]', '{"uniqueItems":true}')).toEqual([]);
+  });
+
+  it("goes on when a reference leads nowhere", () => {
+    const { problems, faults } = checkDocument(scan("1"), scan('{"properties":{},"allOf":[{"$ref":"#/%zz"},{"$ref":"#/gone"},{"type":"string"}]}'));
+    expect(problems).toHaveLength(2);
+    expect(faults).toMatchObject([{ rule: "type" }]);
+  });
+
+  it("writes the names of a new schema in the order of the document", () => {
+    const text = schemaText(scan('{"b":1,"10":2,"2":{"__proto__":"x"}}'));
+    expect([...text.matchAll(/"(b|10|2|__proto__)": \{/g)].map(([, name]) => name)).toEqual(["b", "10", "2", "__proto__"]);
   });
 
   it("knows combinations and shows the closest form", () => {
@@ -114,7 +147,7 @@ describe("checking data", () => {
     expect(rules({ a: { a: 3 } }, { type: "object", additionalProperties: { $ref: "#" } })).toEqual(["$.a.a type"]);
     const odd = check({ a: "x" }, { $ref: "https://a.example/b.json", unevaluatedProperties: false, type: "objekt", properties: { a: { format: "colour" } }, patternProperties: { "(": true } });
     expect(odd.skipped).toEqual(["format: colour", "unevaluatedProperties"]);
-    expect(odd.problems.map((problem) => problem.what)).toEqual(["reference", "type", "pattern"]);
+    expect(odd.problems.map((problem) => problem.what)).toEqual(["address", "type", "pattern"]);
     expect(check({ a: 1 }, { $ref: "#person", $defs: { p: { $anchor: "person", required: ["b"] } } }).faults).toMatchObject([{ rule: "required", name: "b" }]);
   });
 

@@ -33,7 +33,7 @@ const NOTHING: [] = [];
 export function useTable(doc: JsonDocument, view: TableView, active: boolean): TableData {
   const state = useDocument(doc);
   const stamp = active ? stampOf(state) : null;
-  const found = useAnswer(doc.engine, stamp, "tables", active ? NOTHING : null);
+  const found = useAnswer(doc.engine, stamp, "tables", active && state.summary ? NOTHING : null);
   const { selection } = state;
 
   const source = useMemo(() => {

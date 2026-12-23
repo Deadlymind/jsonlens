@@ -10,6 +10,7 @@ import { beside, cutSheet, park, peekOf, type Point } from "@/components/map/she
 import { useGlide, useSize } from "@/components/map/use-glide";
 import { Menu, type MenuHandle } from "@/components/ui/menu";
 import { t } from "@/i18n";
+import { useCommands } from "@/kit";
 import { ARRAY } from "@/lib/json/scan";
 import type { Chart, Peek, Zoom } from "@/lib/json/session";
 import { GROUP, blockAt, blockToward, type Block, type Place, type Rect } from "@/lib/json/treemap";
@@ -91,7 +92,7 @@ export function MapPane({ title = "Map", marks, only, onOnly, tools }: { title?:
     const smallest = Math.max(150, (width * height) / 1400);
     return [{ zoom, node, marks: marks ?? undefined, width, height, options: { areas: cut.areas, smallest } }];
   }, [zoom, node, marks, width, height, cut]);
-  const chart = useAnswer(doc.engine, stamp, "chart", input);
+  const chart = useAnswer(doc.engine, stamp, "chart", summary ? input : null);
 
   const restInput = useMemo((): [{ node: number; lines: number; width: number; clip: number }] => [{ node, ...peekOf(selection?.kind ?? ARRAY) }], [node, selection?.kind]);
   const rest = useAnswer(doc.engine, stamp, "peek", selection ? restInput : null);
@@ -289,6 +290,12 @@ export function MapPane({ title = "Map", marks, only, onOnly, tools }: { title?:
     },
   };
 
+  const group = t("Map");
+  useCommands([
+    { id: "map-blocks", title: t("Next block in this direction"), group, keys: ["up", "down", "left", "right"] },
+    { id: "map-in", title: t("Go into the block, or change its value"), group, keys: "enter" },
+    { id: "map-out", title: t("Go back out"), group, keys: "escape" },
+  ]);
   const keys = (event: KeyboardEvent) => {
     if (!chart || event.target !== event.currentTarget) return;
     const mod = event.ctrlKey || event.metaKey;
@@ -338,7 +345,7 @@ export function MapPane({ title = "Map", marks, only, onOnly, tools }: { title?:
     >
       <div ref={area} className="map-area" role="application" tabIndex={0} aria-label="Map" aria-describedby="map-help" {...pointer} onKeyDown={keys}>
         {!shown && chart ? <MapSheet layout={chart} hits={hits} /> : null}
-        <canvas ref={canvas} aria-hidden="true" />
+        <canvas ref={canvas} aria-hidden="true" style={chart ? undefined : { visibility: "hidden" }} />
         {crack && chart ? <Fracture crack={crack} width={chart.width} height={chart.height} rest={doc.text.slice(summary?.read ?? 0, (summary?.read ?? 0) + 6000)} /> : null}
         {chosenBlock && chart ? <div className="spot chosen" aria-hidden="true" style={placed(chosenBlock, chart.width, chart.height)} /> : null}
         {looked && chart ? <div className="spot" aria-hidden="true" style={placed(looked, chart.width, chart.height)} /> : null}

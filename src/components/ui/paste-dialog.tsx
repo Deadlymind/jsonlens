@@ -11,14 +11,14 @@ export function PasteDialog({ title, action, onText, onClose }: { title: string;
     onText(text);
   };
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={onClose} holds={() => Boolean(field.current?.value.trim())}>
       <textarea
         ref={field}
         className="field paste-field data"
         translate="no"
         aria-label={title}
         rows={9}
-        autoFocus
+        data-focus=""
         spellCheck={false}
         placeholder={t('{ "paste": "your JSON here" }')}
         onPaste={(event) => {

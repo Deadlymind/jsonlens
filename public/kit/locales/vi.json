@@ -51,6 +51,7 @@
   "Turn it into a favicon": "Tạo favicon từ ảnh này",
   "Build colour palettes and scales, and check their contrast.": "Tạo bảng màu và thang màu, kiểm tra độ tương phản.",
   "Pick its colours": "Lấy màu từ ảnh",
+  "Make a gradient from it": "Tạo dải màu từ ảnh này",
   "Design CSS gradients, shadows and glass effects by eye.": "Thiết kế dải màu chuyển, đổ bóng và hiệu ứng kính CSS bằng mắt.",
   "Optimise, edit and convert SVG files.": "Tối ưu, chỉnh sửa và chuyển đổi tệp SVG.",
   "Clean up the SVG": "Dọn gọn SVG",
@@ -144,5 +145,7 @@
   "Not every file could be opened.": "Không phải tệp nào cũng mở được.",
   "Left out: {names}": "Đã bỏ qua: {names}",
   "Only {name} was opened.": "Chỉ mở {name}.",
-  "This app takes one file at a time.": "Ứng dụng này mỗi lần mở một tệp."
+  "This app takes one file at a time.": "Ứng dụng này mỗi lần mở một tệp.",
+  "You also changed this in the classic design.": "Bạn cũng đã thay đổi nội dung này trong giao diện cổ điển.",
+  "Open that version": "Mở phiên bản đó"
 }

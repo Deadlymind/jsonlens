@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { eventLog } from "../samples";
-import { breakLines, LETTER, LINE } from "./labels";
+import { ABOVE, breakLines, LETTER, LINE } from "./labels";
 import { NUMBER, scan } from "./scan";
 import { GROUP, layoutMap, wholePlace } from "./treemap";
 
@@ -81,7 +81,8 @@ describe("words in blocks", () => {
         if (kind !== 2) expect(text === "" || text === raw, `${raw}: ${text}`).toBe(true);
         const lines = [...(name ? [name] : []), ...(text ? text.split("\n") : [])];
         expect(Math.max(0, ...lines.map((line) => line.length)) * LETTER).toBeLessThanOrEqual(w);
-        expect((lines.length - 1) * LINE).toBeLessThanOrEqual(h);
+        // The letters of the last line have to end above the lower edge as well.
+        if (lines.length) expect(lines.length * LINE + ABOVE, `${name} ${text}`).toBeLessThanOrEqual(h);
       }
     }
   });

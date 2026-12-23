@@ -10,6 +10,7 @@ import { MapSheet, placed } from "@/components/map/map-sheet";
 import { useSize } from "@/components/map/use-glide";
 import { Mended } from "@/components/viewer/faults";
 import { PasteDialog } from "@/components/ui/paste-dialog";
+import { sayLetters, sayRead } from "@/components/ui/say-read";
 import { t } from "@/i18n";
 import { isWriting, toast, useCommands, useIntake } from "@/kit";
 import { JsonDocument } from "@/lib/document";
@@ -140,13 +141,16 @@ export function Hero() {
   };
 
   const bring = async (what: Incoming) => {
-    const { name, text } = await asJson(what);
-    show(text, name, "own");
+    const read = await asJson(what);
+    show(read.text, read.name, "own");
+    if (read.notes.length) sayRead(what, read);
   };
   const take = async (file: File) => {
     setBusy(t("Reading {name}", { name: file.name }));
     try {
-      await bring(await fromFile(file));
+      const what = await fromFile(file);
+      sayLetters(what);
+      await bring(what);
     } catch (error) {
       toast.error(messageOf(error));
     } finally {
@@ -247,7 +251,7 @@ export function Hero() {
       {fault ? (
         <div className={noteAtStart ? "hero-note at-start" : "hero-note"} role="status">
           <h2>{placeLabel(fault.line, fault.column)}</h2>
-          <p>{say(fault.message)}</p>
+          <p>{say(fault.said)}</p>
           <p>{t("Reading stopped here. {share} of the text is on the map.", { share: shareLabel(scene.read) })}</p>
           <button type="button" className="btn main" onClick={() => void mend()}>
             Mend it

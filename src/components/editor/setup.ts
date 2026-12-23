@@ -1,7 +1,7 @@
 import { defaultKeymap } from "@codemirror/commands";
 import { bracketMatching, foldKeymap, indentService, indentUnit } from "@codemirror/language";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
-import { EditorState, RangeSetBuilder, type Extension, type Line, type Text } from "@codemirror/state";
+import { EditorState, RangeSetBuilder, countColumn, type Extension, type Line, type Text } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, drawSelection, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, placeholder, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { t } from "@/i18n";
 import { insideText, paintFrom } from "@/lib/json/paint";
@@ -58,6 +58,40 @@ function painted(paint: Painter): Extension {
   );
 }
 
+/** Where the rest of a wrapped line starts at most. Deeper down there would be no room for it on a phone. */
+const DEEPEST = 24;
+
+/** The rest of a wrapped line stands under its beginning, a little further in. */
+const hanging: Extension = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = this.build(view);
+    }
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.viewportChanged) this.decorations = this.build(update.view);
+    }
+    build({ state, visibleRanges }: EditorView): DecorationSet {
+      const builder = new RangeSetBuilder<Decoration>();
+      let last = -1;
+      for (const { from, to } of visibleRanges) {
+        for (let at = from; at <= to; ) {
+          const line = state.doc.lineAt(at);
+          if (line.from > last) {
+            const space = /^\s*/.exec(line.text.slice(0, 200))?.[0] ?? "";
+            const columns = Math.min(DEEPEST, countColumn(space, state.tabSize) + 2);
+            builder.add(line.from, line.from, Decoration.line({ attributes: { style: `text-indent:-${columns}ch;padding-left:calc(${columns}ch + 6px)` } }));
+            last = line.from;
+          }
+          at = line.to + 1;
+        }
+      }
+      return builder.finish();
+    }
+  },
+  { decorations: (plugin) => plugin.decorations },
+);
+
 // ---- words ----
 
 /** What the editor itself says, in the language of the page. */
@@ -99,7 +133,8 @@ const look = EditorView.theme({
   ".cm-scroller": { fontFamily: "var(--data)", fontStretch: "75%", fontVariantLigatures: "none", lineHeight: "1.62", overscrollBehavior: "contain" },
   ".cm-content": { padding: "8px 0 40px", caretColor: "var(--ink)" },
   ".cm-line": { padding: "0 12px 0 6px" },
-  ".cm-gutters": { backgroundColor: "transparent", color: "var(--ink-2)", border: "0" },
+  // Long lines slide under the numbers, so these need a ground of their own.
+  ".cm-gutters": { backgroundColor: "var(--panel)", color: "var(--ink-2)", border: "0" },
   ".cm-lineNumbers .cm-gutterElement": { minWidth: "3.4ch", padding: "0 2px 0 10px", fontVariantNumeric: "tabular-nums" },
   ".cm-foldGutter .cm-gutterElement": { width: "18px", cursor: "pointer" },
   ".cm-activeLine": { backgroundColor: "transparent" },
@@ -155,6 +190,8 @@ export const baseFor = (firstLine: () => number): Extension => [
   highlightSelectionMatches(),
   indentation,
   search({ top: true }),
+  // "all" in the search panel chooses every match.
+  EditorState.allowMultipleSelections.of(true),
   keymap.of([...searchKeymap, ...foldKeymap, ...defaultKeymap]),
   marks,
   look,
@@ -176,7 +213,7 @@ export const mannerOf = ({ label, notation, wrap, unit, hint, readOnly = false }
   languages[notation],
   indentUnit.of(unit),
   EditorState.tabSize.of(4),
-  wrap ? EditorView.lineWrapping : [],
+  wrap ? [EditorView.lineWrapping, hanging] : [],
   hint ? placeholder(hint) : [],
   EditorState.readOnly.of(readOnly),
   // The tab stop is written out, so that every checker and screen reader knows that the text can be reached.

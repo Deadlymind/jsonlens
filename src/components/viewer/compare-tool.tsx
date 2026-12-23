@@ -69,7 +69,7 @@ function Side({ title, side, value, error, onChange, onSwap, opening }: SideProp
           <button type="button" className="plain" onClick={() => field.current?.show(error.offset)}>
             {placeLabel(error.line, error.column)}
           </button>{" "}
-          <span>{say(error.message)}</span>
+          <span>{say(error.said)}</span>
         </p>
       ) : null}
     </section>
@@ -249,11 +249,16 @@ export function CompareTool({ comparison, compared, onChange, opening }: { compa
               </div>
             </div>
             {good && some ? <Strip outcome={good} narrow={narrow} total={count} onGo={go} /> : null}
-            {trouble ? <p className="pane-empty">{sayTrouble(trouble)}</p> : same ? <p className="pane-empty over">The documents are identical (ignoring key order and whitespace)</p> : !outcome && !busy ? <p className="pane-empty">Paste, open or drop two documents. Their differences appear here.</p> : outcome && !good ? <p className="pane-empty">Mend the marked side first: only valid JSON can be compared.</p> : null}
+            {trouble ? <p className="pane-empty">{sayTrouble(trouble)}</p> : same ? <p className="pane-empty over">{good.exact ? "Both texts are the same, letter for letter." : "Both documents hold the same values. Only spacing, the order of keys or the way something is written differs, such as 1.0 and 1."}</p> : !outcome && !busy ? <p className="pane-empty">Paste, open or drop two documents. Their differences appear here.</p> : outcome && !good ? <p className="pane-empty">Mend the marked side first: only valid JSON can be compared.</p> : null}
           </div>
         )}
         {face === "lines" && open ? <WholeRow whole={whole} kind={here.kind} onClose={() => setChosen({ ...here, closed: true })} /> : null}
         {good?.truncated ? <p className="table-facts">Display shortened: too many rows to list</p> : null}
+        {good?.doubled !== null && good ? (
+          <p className="table-facts" data-user-content="">
+            {t("“{name}” is there more than once in the same object. Only its last value was compared.", { name: good.doubled })}
+          </p>
+        ) : null}
       </section>
       <Views list={PARTS} shown={part} onShow={setPart} />
     </div>

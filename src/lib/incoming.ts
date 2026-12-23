@@ -1,6 +1,7 @@
 import { readCsv, readYaml } from "./engine";
-import { guessNotation, isTelling, notationOf, readText, stem, type Notation } from "./files";
-import type { CsvReading } from "./json/foreign";
+import { guessNotation, isTelling, notationOf, readText, stem, type Notation, type TextFile } from "./files";
+import type { CsvReading } from "./json/csv";
+import type { Note } from "./json/notes";
 
 /** A text on its way in. */
 export interface Incoming {
@@ -9,6 +10,8 @@ export interface Incoming {
   notation: Notation;
   /** Nobody named the notation, it was guessed from the text. */
   guessed: boolean;
+  /** Only for a file: how its letters were written. */
+  file?: Omit<TextFile, "text">;
 }
 
 /** How a table is read when nobody chose anything else. */
@@ -16,9 +19,9 @@ export const READING: CsvReading = { delimiter: "auto", header: true, nested: tr
 
 export async function fromFile(file: File): Promise<Incoming> {
   const { name } = file;
-  const text = await readText(file);
+  const { text, ...how } = await readText(file);
   const guessed = !isTelling(name);
-  return { name, text, notation: guessed ? guessNotation(text) : notationOf(name), guessed };
+  return { name, text, notation: guessed ? guessNotation(text) : notationOf(name), guessed, file: how };
 }
 
 export function fromText(text: string): Incoming {
@@ -26,14 +29,22 @@ export function fromText(text: string): Incoming {
   return { name: `pasted.${notation}`, text, notation, guessed: true };
 }
 
-/** Whatever it was, as JSON, and what it was read as. After a wrong guess the text stays as it is. */
-export async function asJson({ name, text, notation, guessed }: Incoming): Promise<{ name: string; text: string; from: Notation }> {
-  if (notation === "json") return { name, text, from: notation };
+/** Whatever it was, as JSON, what it was read as, and what could not be carried over exactly. */
+export interface AsJson {
+  name: string;
+  text: string;
+  from: Notation;
+  notes: readonly Note[];
+}
+
+/** After a wrong guess the text stays as it is. */
+export async function asJson({ name, text, notation, guessed }: Incoming): Promise<AsJson> {
+  if (notation === "json") return { name, text, from: notation, notes: [] };
   const now = `${stem(name)}.json`;
   try {
-    return { name: now, text: notation === "yaml" ? await readYaml(text) : await readCsv(text, READING), from: notation };
+    return { name: now, from: notation, ...(notation === "yaml" ? await readYaml(text) : await readCsv(text, READING)) };
   } catch (error) {
     if (!guessed) throw error;
-    return { name: now, text, from: "json" };
+    return { name: now, text, from: "json", notes: [] };
   }
 }

@@ -35,7 +35,7 @@ export const apps: readonly App[] = [
   { id: "shotframe", name: "ShotFrame", group: "images", at: "/editor/", does: "Turn plain screenshots into polished, annotated images.", takes: { image: "Frame and annotate it" } },
   { id: "faviconforge", name: "FaviconForge", group: "images", at: "/generator/", does: "Make favicons and app icons from an image, initials or an emoji.", takes: { image: "Turn it into a favicon", svg: "Turn it into a favicon" } },
   { id: "palettelab", name: "PaletteLab", group: "images", at: "/generator/", does: "Build colour palettes and scales, and check their contrast.", takes: { image: "Pick its colours" } },
-  { id: "gradientlab", name: "GradientLab", group: "images", at: "/lab/", does: "Design CSS gradients, shadows and glass effects by eye." },
+  { id: "gradientlab", name: "GradientLab", group: "images", at: "/lab/", does: "Design CSS gradients, shadows and glass effects by eye.", takes: { image: "Make a gradient from it" } },
   { id: "svgsmith", name: "SVGSmith", group: "images", at: "/optimize/", does: "Optimise, edit and convert SVG files.", takes: { svg: "Clean up the SVG" } },
   { id: "chartsnap", name: "ChartSnap", group: "images", at: "/editor/", does: "Paste your data and get a clean chart.", takes: { table: "Draw a chart" } },
   { id: "cardcraft", name: "CardCraft", group: "images", at: "/editor/", does: "Design a business card and get a print-ready PDF.", takes: { image: "Put it on a card", svg: "Put it on a card" } },
@@ -192,7 +192,7 @@ export function takersOf(file: { name: string; type: string }, except?: string):
 
 /** Online these still run their old version, which cannot take files. Each one leaves this list when its new version is there. */
 const notYet = new Set(
-  "bytekit cardcraft charttrace chatlink faviconforge gradientlab launchpage linkbio loanlens metacraft palettelab pdfkit regexlab resumeforge seedmill signaturestudio svgsmith tabsplit textkit".split(" "),
+  "bytekit cardcraft charttrace chatlink faviconforge gradientlab launchpage linkbio loanlens metacraft palettelab pdfkit regexlab resumeforge seedmill signaturestudio svgsmith tabsplit".split(" "),
 );
 export const answers = (app: App, hostname: string): boolean => !notYet.has(app.id) || !hostname.endsWith(".deadlymind.com");
 

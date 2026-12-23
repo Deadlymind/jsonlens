@@ -224,6 +224,7 @@
 }
 
 .find {
+  position: relative;
   display: flex;
   flex: 0 1 420px;
   align-items: center;
@@ -237,6 +238,22 @@
 .find > svg {
   flex: none;
   color: var(--ink-2);
+}
+/* Why a query is none yet, for as long as somebody writes it. */
+.find-reason {
+  position: absolute;
+  z-index: 6;
+  inset-inline: -1.5px;
+  top: calc(100% + 5px);
+  padding: 8px 11px;
+  border: 1.5px solid var(--edge);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.find:not(:focus-within) > .find-reason {
+  display: none;
 }
 .find:has(> input:focus-visible) {
   outline: 3px solid var(--night-focus);
@@ -323,6 +340,31 @@
 .mended-bar small {
   color: var(--ink-2);
   font-size: 14px;
+}
+.mended-bar p {
+  flex-basis: 100%;
+}
+.guess > span {
+  font-weight: 650;
+}
+/* What was there and what is there now. */
+.mended-places.mended-places {
+  max-height: none;
+  gap: 2px 18px;
+}
+.mended-places :is(del, ins) {
+  padding: 1px 5px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.mended-places del {
+  color: var(--removed);
+}
+.mended-places ins {
+  color: var(--added);
+  font-weight: 700;
+  text-decoration: none;
 }
 .mended-bar .icon-btn {
   order: 3;
@@ -495,6 +537,9 @@
 }
 .part-bar > p {
   margin-inline-end: auto;
+}
+.part-bar .btn > svg {
+  display: none;
 }
 .cm-fold-mark {
   display: block;
@@ -1118,6 +1163,19 @@ button.row-toggle:hover {
 .field-fault .plain {
   display: inline;
 }
+/* What a conversion could not carry over, or did in its own way. */
+.note-list {
+  display: grid;
+  flex: none;
+  gap: 4px;
+  max-height: 9.4em;
+  padding: 8px var(--pad);
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.4;
+  overflow: auto;
+}
 .options {
   display: flex;
   flex: none;
@@ -1391,6 +1449,17 @@ button.row-toggle:hover {
   place-content: center;
   pointer-events: none;
 }
+/* The verdict stands above the rows, not on them. */
+.compare-stage:has(> .over) {
+  flex-direction: column;
+}
+.compare-stage > .pane-empty.over {
+  position: static;
+  order: -1;
+  max-width: 44em;
+  margin: 0 auto;
+  padding: 18px var(--pad);
+}
 
 /* Fingers get higher rows in the table and in the comparison. Both tools count on these heights. */
 @media (pointer: coarse) {
@@ -1429,6 +1498,42 @@ button.row-toggle:hover {
 .convert > .pane + .pane {
   border-inline-start: 1px solid var(--edge);
 }
+@media (min-width: 760px) {
+  /* Name, options, text and notes of both sides start at the same height. */
+  @supports (grid-template-rows: subgrid) {
+    .convert {
+      grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    }
+    .convert > .pane {
+      display: grid;
+      grid-row: 2 / span 5;
+      grid-template-rows: subgrid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .convert > .pane > .pane-head {
+      grid-row: 1;
+    }
+    .convert > .pane > .options {
+      grid-row: 2;
+    }
+    .convert > .pane > .part-bar {
+      grid-row: 3;
+    }
+    .convert > .pane > :is(.code-host, .pane-empty) {
+      grid-row: 4;
+    }
+    .convert > .pane > :is(.field-fault, .note-list) {
+      grid-row: 5;
+    }
+  }
+}
+@media (min-width: 1040px) {
+  /* What goes in stands above the input, what comes out above the output, and the way between them on the line. */
+  .convert-band {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+}
 
 /* ---- schema ---- */
 
@@ -1449,6 +1554,9 @@ button.row-toggle:hover {
 }
 .schema-fits > svg {
   color: var(--added);
+}
+.schema-fits.part > svg {
+  color: var(--fault);
 }
 .schema-fits > p:first-of-type {
   font-size: 19px;
@@ -1687,6 +1795,9 @@ button.row-toggle:hover {
   .tool-end .icon-btn {
     width: 44px;
   }
+  .pane-head > h2 {
+    flex: none;
+  }
   .status {
     display: none;
   }
@@ -1824,6 +1935,22 @@ button.row-toggle:hover {
   }
   .pane-head .btn.small {
     min-height: 40px;
+  }
+  /* One line: the words of the two buttons would make it two. */
+  .part-bar {
+    flex-wrap: nowrap;
+  }
+  .part-bar .btn {
+    flex: none;
+    justify-content: center;
+    width: 44px;
+    padding-inline: 0;
+  }
+  .part-bar .btn > svg {
+    display: block;
+  }
+  .part-bar .btn > span {
+    display: none;
   }
   .code-host {
     --code-size: 16px;
@@ -1963,5 +2090,33 @@ button.row-toggle:hover {
   .pick .field {
     min-height: 44px;
     font-size: 16px;
+  }
+}
+/* The smallest phones: the word for the tool may be long, and Export has to stay on the screen. */
+@media (max-width: 389px) {
+  .tool-row {
+    gap: 4px;
+  }
+  .tool-switch {
+    flex: 0 1 auto;
+    gap: 3px;
+    min-width: 0;
+    margin-inline-start: -6px;
+    padding-inline: 6px 2px;
+    font-size: 16px;
+  }
+  .tool-switch > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tool-switch > svg {
+    flex: none;
+  }
+  .tool-end {
+    flex: none;
+    gap: 0;
+  }
+  .tool-end .icon-btn {
+    width: 40px;
   }
 }

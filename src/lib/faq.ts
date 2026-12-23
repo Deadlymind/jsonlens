@@ -28,7 +28,7 @@ export const faqs: { id: string; q: string; a: string }[] = [
   {
     id: "mend",
     q: "What can \"Mend it\" fix?",
-    a: "Common slips from hand-edited or copied JSON: trailing and missing commas, single or curly quotes, names without quotes, comments, Python words such as True and None, NaN, hexadecimal numbers, code around the data, and brackets left open at the end. Only the faulty places change; spacing, order and every digit stay. You get a list of what was done and can undo it. Look at the result, because mending is a best guess at what you meant.",
+    a: "Common slips from hand-edited or copied JSON: trailing and missing commas, single or curly quotes, names without quotes, comments, Python words such as True and None, NaN, hexadecimal numbers, code around the data, and brackets left open at the end. Only the faulty places change; spacing, order and every digit stay. You get a list of what was done and can undo it. Where it had to guess what you meant, the list shows what was there and what is there now.",
   },
   {
     id: "jsonpath",
@@ -48,7 +48,7 @@ export const faqs: { id: string; q: string; a: string }[] = [
   {
     id: "csv",
     q: "How are nested objects converted to CSV?",
-    a: "Nested keys are flattened into dotted column names, so { \"user\": { \"city\": \"Oslo\" } } becomes a user.city column, and array items become tags.0, tags.1 and so on. Converting the CSV back rebuilds the same nested structure. You can turn flattening off to keep nested values as JSON text in a single cell.",
+    a: "Nested keys are flattened into dotted column names, so { \"user\": { \"city\": \"Oslo\" } } becomes a user.city column, and array items become tags.0, tags.1 and so on. Converting the CSV back rebuilds the same nested structure. When a table has no place for something, a sentence below the result says so. You can turn flattening off to keep nested values as JSON text in a single cell.",
   },
   {
     id: "typescript",
@@ -58,7 +58,7 @@ export const faqs: { id: string; q: string; a: string }[] = [
   {
     id: "digits",
     q: "Are long numbers and the order of names kept?",
-    a: "Yes. Numbers are copied digit by digit and never turned into JavaScript numbers, so 12345678901234567890 and 1.50 stay what they are when you format, edit, mend, compare or convert. Names keep their order unless you ask to sort them.",
+    a: "Yes. Numbers are copied digit by digit and never turned into JavaScript numbers, so 12345678901234567890 and 1.50 stay what they are when you format, edit, mend, compare or convert. Names keep their order unless you ask to sort them. When another notation cannot hold something exactly, a sentence below the result says what became of it.",
   },
   {
     id: "memory",

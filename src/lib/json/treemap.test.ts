@@ -130,6 +130,11 @@ describe("a run of items", () => {
     expect(mixOf(doc, ...spanOf(doc, { node: words, from: 0, to: 2 }))).toEqual([1, 0, 0, 0]);
     expect(mixOf(doc, ...spanOf(doc, { node: words, from: 2, to: 4 }))).toEqual([0, 1, 0, 0]);
     expect(mixOf(doc, ...spanOf(doc, { node: words, from: 6, to: 7 }))).toEqual([0, 0, 0, 1]);
+    // Empty brackets hold nothing, not even null.
+    for (const empty of ["{}", "[]", '{"a": {}, "b": [[], {}]}']) {
+      const nothing = scan(empty);
+      expect(mixOf(nothing, ...spanOf(nothing, wholePlace(nothing))), empty).toEqual([0, 0, 0, 0]);
+    }
   });
 });
 

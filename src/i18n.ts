@@ -54,6 +54,6 @@ export function plural(
   const value = words[normalizeKey(key)];
   return interpolate(
     value ? variant(value, category) : Math.abs(n) === 1 ? one : other,
-    { ...vars, count: n },
+    { count: n, ...vars },
   );
 }

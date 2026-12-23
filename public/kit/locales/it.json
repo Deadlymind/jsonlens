@@ -51,6 +51,7 @@
   "Turn it into a favicon": "Trasforma in favicon",
   "Build colour palettes and scales, and check their contrast.": "Crea palette e scale di colori e controllane il contrasto.",
   "Pick its colours": "Estrai i colori",
+  "Make a gradient from it": "Crea una sfumatura",
   "Design CSS gradients, shadows and glass effects by eye.": "Disegna a occhio gradienti CSS, ombre ed effetti vetro.",
   "Optimise, edit and convert SVG files.": "Ottimizza, modifica e converti file SVG.",
   "Clean up the SVG": "Ripulisci l’SVG",
@@ -144,5 +145,7 @@
   "Not every file could be opened.": "Non è stato possibile aprire tutti i file.",
   "Left out: {names}": "Esclusi: {names}",
   "Only {name} was opened.": "È stato aperto solo {name}.",
-  "This app takes one file at a time.": "Questa app apre un file alla volta."
+  "This app takes one file at a time.": "Questa app apre un file alla volta.",
+  "You also changed this in the classic design.": "Hai modificato questo anche nel design classico.",
+  "Open that version": "Apri quella versione"
 }

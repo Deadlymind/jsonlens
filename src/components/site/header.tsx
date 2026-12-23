@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { LanguageMenu } from "@/app/language";
+import { DesignSwitch } from "@/design/DesignSwitch";
 import { LoadoutButton } from "@/kit";
 import { pages, site } from "@/lib/site";
 import { ThemeButton } from "./theme-button";
@@ -17,7 +18,7 @@ export function Header() {
         Skip to the content
       </a>
       <Link href="/" className="brand">
-        <img src="/icon.svg" alt="" width={34} height={34} />
+        <img src="/kit/icons/jsonlens.svg" alt="" width={34} height={34} />
         <span translate="no">{site.name}</span>
       </Link>
       <nav
@@ -35,13 +36,15 @@ export function Header() {
             {title}
           </Link>
         ))}
+        <DesignSwitch here="new" row className="pages-design" />
       </nav>
       <div className="tools">
+        <DesignSwitch here="new" />
+        <LanguageMenu />
+        <ThemeButton />
         <button type="button" className="icon-btn pages-button" popoverTarget="pages" aria-label="Open menu" title="Menu">
           <Menu size={22} aria-hidden="true" />
         </button>
-        <LanguageMenu />
-        <ThemeButton />
         <LoadoutButton />
       </div>
     </header>

@@ -1,6 +1,6 @@
-import type { CsvReading } from "./json/foreign";
+import type { CsvReading } from "./json/csv";
 import { Session, type Hint, type Summary } from "./json/session";
-import { EngineError, perform, troubleOf, type Ask, type Reply } from "./protocol";
+import { EngineError, perform, troubleOf, type Ask, type FromForeign, type Reply } from "./protocol";
 
 type Input<K extends Ask> = Parameters<Session[K]>;
 type Answer<K extends Ask> = ReturnType<Session[K]>;
@@ -40,7 +40,7 @@ class Line {
       if (this.worker === worker) this.worker = null;
       const all = [...this.waiting.values()];
       this.waiting.clear();
-      for (const { reject } of all) reject(new EngineError({ kind: "memory", message: "The background worker stopped. The document may be too large for the memory of this device." }));
+      for (const { reject } of all) reject(new EngineError({ kind: "memory", said: { key: "The background worker stopped. The document may be too large for the memory of this device." } }));
     };
     worker.onerror = broken;
     worker.onmessageerror = broken;
@@ -52,9 +52,9 @@ class Line {
 const engineLine = new Line(() => new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" }));
 const foreignLine = new Line(() => new Worker(new URL("./foreign.worker.ts", import.meta.url), { type: "module" }));
 
-/** Reading YAML and CSV needs two libraries. They are loaded with the first such text, in a worker of their own. */
-export const readYaml = (text: string) => foreignLine.send({ do: "yaml", text }) as Promise<string>;
-export const readCsv = (text: string, options: CsvReading) => foreignLine.send({ do: "csv", text, options }) as Promise<string>;
+/** Reading YAML needs a library. It is loaded with the first such text, in a worker of its own. */
+export const readYaml = (text: string) => foreignLine.send({ do: "yaml", text }) as Promise<FromForeign>;
+export const readCsv = (text: string, options: CsvReading) => foreignLine.send({ do: "csv", text, options }) as Promise<FromForeign>;
 
 let names = 0;
 

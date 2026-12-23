@@ -41,6 +41,8 @@ export function pictureOf(doc: DocIndex, node: number): string | null {
 export const LETTER = 6.9;
 export const LINE = 14;
 const MARGIN = 7;
+/** The air above the first line. With less room than a line and this, letters like g would hang over the lower edge. */
+export const ABOVE = 2;
 /** A text that is cut off needs at least this much room, or it says nothing. */
 const LEAST_LETTERS = 11;
 const LEAST_LINES = 3;
@@ -110,9 +112,9 @@ export function nameBlocks(doc: DocIndex, blocks: Block[], sx = 1, sy = 1): void
     block.picture = null;
     const w = block.w * sx;
     const h = block.h * sy;
-    if (w < LETTER + MARGIN || h < LINE - 1) continue;
+    if (w < LETTER + MARGIN || h < LINE + ABOVE) continue;
     // Without a strip for the name the first block inside begins right here, and has something to say itself.
-    if (block.open && block.head * sy < LINE - 1) continue;
+    if (block.open && block.head * sy < LINE + ABOVE) continue;
     const letters = Math.floor((w - MARGIN) / LETTER);
     const name = group ? `${block.from}–${block.to - 1}` : (nameOf(doc, block.node) ?? (block.kind <= ARRAY ? (titleOf(doc, block.node) ?? (doc.parent[block.node] < 0 ? "" : String(doc.order[block.node]))) : ""));
     if (block.kind <= ARRAY || group) {
@@ -122,7 +124,7 @@ export function nameBlocks(doc: DocIndex, blocks: Block[], sx = 1, sy = 1): void
     }
     if (name.length <= letters) block.name = name;
     if (block.kind === TEXT && w >= 48 && h >= 48) block.picture = pictureOf(doc, block.node);
-    const lines = Math.max(1, Math.floor((h - 1) / LINE)) - (block.name ? 1 : 0);
+    const lines = Math.floor((h - ABOVE) / LINE) - (block.name ? 1 : 0);
     if (lines < 1) continue;
     if (block.kind === TEXT) block.text = breakLines(beginning(doc, block.node, letters * lines + 8), letters, lines) ?? "";
     else if (doc.end[block.node] - doc.start[block.node] <= letters) block.text = doc.text.slice(doc.start[block.node], doc.end[block.node]);

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ClearSavedWork } from "@/components/site/clear-saved-work";
+import { DesignNote } from "@/design/DesignSwitch";
 import "@/styles/words.css";
 
 export const metadata: Metadata = {
@@ -27,6 +28,7 @@ const sections = [
     body: [
       "So that nothing is lost when you close the tab, this browser keeps the document you are working on and the one before it, each up to 30 MB, and what you put into Compare, Convert and Schema. If you work in two tabs, it keeps both versions.",
       "\"Remember my work\" in the viewer switches this off and deletes what was kept. Your language, your theme and a few preferences of the viewer are kept as well.",
+      "The classic design keeps its last document by itself, up to about 1.5 MB, and has a switch of its own for that. The new design reads that document and never changes it. \"Clear saved work\" deletes what both designs keep.",
     ],
     clear: true,
   },
@@ -36,11 +38,12 @@ const sections = [
       "JSONLens does not collect, store or transmit the contents of your documents, the names of your files, your queries, or any personal information. It uses no cookies for tracking or advertising.",
       "The site is delivered as static files. Like any website, the hosting provider that serves those files may keep standard technical access logs (such as IP address, browser type and time of request) for security and reliability. These logs never contain your JSON.",
     ],
+    cookie: true,
   },
   {
     title: "Third parties",
     body: [
-      "No third-party analytics, advertising or tracking scripts are loaded by the application. The editor, YAML and CSV support use open-source libraries (CodeMirror, yaml and PapaParse) that are bundled with the site and run locally.",
+      "No third-party analytics, advertising or tracking scripts are loaded by the application. The editor and the YAML support use open-source libraries (CodeMirror and yaml) that are bundled with the site and run locally.",
     ],
   },
   {
@@ -57,15 +60,16 @@ export default function PrivacyPage() {
   return (
     <main id="content" className="words">
       <h1>Privacy policy</h1>
-      <p>Last updated: December 22, 2026</p>
+      <p>Last updated: 23 December 2026</p>
       <div className="word-rows">
-        {sections.map(({ title, body, clear }) => (
+        {sections.map(({ title, body, clear, cookie }) => (
           <section key={title}>
             <h2>{title}</h2>
             <div>
               {body.map((text) => (
                 <p key={text}>{text}</p>
               ))}
+              {cookie ? <DesignNote /> : null}
               {clear ? <ClearSavedWork /> : null}
             </div>
           </section>

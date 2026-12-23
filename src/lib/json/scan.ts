@@ -1,4 +1,5 @@
 import type { PathSegment } from "./paths";
+import { inEnglish, type Said } from "./said";
 
 /** What a value is. From TEXT on it is a single value, below that a container. */
 export const OBJECT = 0;
@@ -12,6 +13,8 @@ export const NULL = 6;
 export interface JsonError {
   /** What is wrong, in plain words. */
   message: string;
+  /** The same as a sentence with places, for other languages. */
+  said: Said;
   /** Zero-based character offset of the problem. */
   offset: number;
   /** One-based line number. */
@@ -85,20 +88,24 @@ export function locate(text: string, offset: number): { line: number; column: nu
 type Expected = "value" | "name" | "nameOrEnd" | "colon" | "commaOrEnd" | "nothing" | "text" | "number";
 
 interface Fault {
-  message: string;
+  said: Said;
   offset: number;
 }
 
-function describe(ch: string | undefined): string {
-  if (ch === undefined) return "the end of the document";
-  if (ch === "\n") return "a line break";
-  if (ch === "\t") return "a tab";
-  if (ch === " ") return "a space";
-  return `"${ch}"`;
-}
+const fault = (offset: number, key: string, token?: string): Fault => ({ offset, said: token === undefined ? { key } : { key, vars: { token } } });
+
+/** The sign at this place in quotes, all of it when it is made of two halves such as an emoji. */
+const signAt = (text: string, i: number) => `"${String.fromCodePoint(text.codePointAt(i) ?? 0)}"`;
+
+/** Looks like a space or like nothing, and comes along when somebody copies from a web page or a chat. */
+const INVISIBLE = /[\u0000-\u001F\u007F-\u00A0\u00AD\u1680\u180E\u2000-\u200F\u2028-\u202F\u205F-\u2064\u3000\uFEFF]/;
 
 const isComment = (text: string, i: number) => text[i] === "/" && (text[i + 1] === "/" || text[i + 1] === "*");
 const COMMENT = "Comments are not allowed in JSON";
+const OPEN_LIST = 'Unclosed array: a closing "]" is missing';
+const OPEN_OBJECT = 'Unclosed object: a closing "}" is missing';
+const LINE_BREAK = "Unterminated string: a string cannot contain a raw line break (use \\n)";
+const LEFT_OVER = "Unexpected {token} after the end of the JSON value";
 
 /** Position of the comma before `at`, for reports about a trailing comma. */
 function commaBefore(text: string, at: number): number {
@@ -114,35 +121,36 @@ function faultInText(text: string, start: number): Fault {
     if (c === 92) {
       const e = text[i + 1];
       if (e === "u") {
-        if (!/^[0-9a-fA-F]{4}$/.test(text.slice(i + 2, i + 6))) return { message: "Invalid \\u escape: it needs four hexadecimal digits", offset: i };
+        if (!/^[0-9a-fA-F]{4}$/.test(text.slice(i + 2, i + 6))) return fault(i, "Invalid \\u escape: it needs four hexadecimal digits");
         i += 6;
       } else if (e !== undefined && '"\\/bfnrt'.includes(e)) i += 2;
       else if (e === undefined) break;
-      else return { message: `Invalid escape sequence \\${e} inside a string`, offset: i };
+      else if (e === "\n" || e === "\r") return fault(start, LINE_BREAK);
+      else return fault(i, "Invalid escape sequence {token} inside a string", `\\${signAt(text, i + 1).slice(1, -1)}`);
       continue;
     }
-    if (c === 10 || c === 13) return { message: "Unterminated string: a string cannot contain a raw line break (use \\n)", offset: start };
-    if (c < 32) return { message: "Control characters inside a string must be escaped (for example \\t for a tab)", offset: i };
+    if (c === 10 || c === 13) return fault(start, LINE_BREAK);
+    if (c < 32) return fault(i, "Control characters inside a string must be escaped (for example \\t for a tab)");
     i++;
   }
-  return { message: "Unterminated string: the closing double quote is missing", offset: start };
+  return fault(start, "Unterminated string: the closing double quote is missing");
 }
 
 function faultInNumber(text: string, start: number): Fault {
   const digit = (at: number) => text[at] >= "0" && text[at] <= "9";
   let i = start;
   if (text[i] === "-") i++;
-  if (!digit(i)) return { message: `Expected a digit after "-" but found ${describe(text[i])}`, offset: i };
-  if (text[i] === "0" && digit(i + 1)) return { message: "Numbers cannot have leading zeros", offset: start };
+  if (!digit(i)) return fault(i, "A minus sign must be followed by a digit");
+  if (text[i] === "0" && digit(i + 1)) return fault(start, "Numbers cannot have leading zeros");
   while (digit(i)) i++;
   if (text[i] === ".") {
     i++;
-    if (!digit(i)) return { message: "A decimal point must be followed by a digit", offset: i };
+    if (!digit(i)) return fault(i, "A decimal point must be followed by a digit");
   }
   while (digit(i)) i++;
   i++;
   if (text[i] === "+" || text[i] === "-") i++;
-  return { message: "An exponent must be followed by a digit", offset: i };
+  return fault(i, "An exponent must be followed by a digit");
 }
 
 /** "ture", "fales", "nul" or "NULL", but not "test" or "none". */
@@ -159,56 +167,52 @@ function isSlipFor(word: string, known: string): boolean {
 
 function faultInValue(text: string, i: number): Fault {
   const c = text[i];
-  if (c === undefined) return { message: "Unexpected end of the document: a value is missing", offset: i };
-  if (isComment(text, i)) return { message: COMMENT, offset: i };
-  if (c === "'") return { message: "Strings must use double quotes, not single quotes", offset: i };
-  if (c === "," || c === "]" || c === "}") return { message: `Expected a value but found ${describe(c)}`, offset: i };
-  if (c === "+") return { message: 'Numbers cannot start with "+"', offset: i };
-  if (c === ".") return { message: "Numbers cannot start with a decimal point (write 0.5, not .5)", offset: i };
-  if (/[A-Za-z_$]/.test(c)) {
-    const word = /^[A-Za-z_$][\w$]*/.exec(text.slice(i, i + 40))?.[0] ?? c;
-    if (["True", "False", "None", "undefined", "NaN", "Infinity"].includes(word)) {
-      return { message: `${word} is not valid JSON (use true, false, null or a number)`, offset: i };
-    }
-    const meant = ["true", "false", "null"].find((known) => isSlipFor(word.toLowerCase(), known));
-    if (meant) return { message: `Unexpected token: did you mean ${meant}?`, offset: i };
-    return { message: `Unexpected ${word}: text values must be wrapped in double quotes`, offset: i };
-  }
-  return { message: `Unexpected character ${describe(c)}`, offset: i };
+  if (c === undefined) return fault(i, "Unexpected end of the document: a value is missing");
+  if (isComment(text, i)) return fault(i, COMMENT);
+  if (c === "'") return fault(i, "Strings must use double quotes, not single quotes");
+  if (c === "," || c === "]" || c === "}") return fault(i, "Expected a value but found {token}", signAt(text, i));
+  if (c === "+") return fault(i, 'Numbers cannot start with "+"');
+  if (c === ".") return fault(i, "Numbers cannot start with a decimal point (write 0.5, not .5)");
+  const word = /^[\p{L}_$][\p{L}\p{M}\p{N}_$]*/u.exec(text.slice(i, i + 40))?.[0];
+  if (!word) return fault(i, "Unexpected character {token}", signAt(text, i));
+  if (["True", "False", "None", "undefined", "NaN", "Infinity"].includes(word)) return fault(i, "{token} is not valid JSON (use true, false, null or a number)", word);
+  const meant = ["true", "false", "null"].find((known) => isSlipFor(word.toLowerCase(), known));
+  if (meant) return fault(i, "Unexpected token: did you mean {token}?", meant);
+  return fault(i, "Unexpected {token}: text values must be wrapped in double quotes", word);
 }
 
 function explain(text: string, expected: Expected, i: number, open: number, inObject: boolean): Fault {
   const c = text[i];
+  if (expected === "text") return faultInText(text, i);
+  if (expected === "number") return faultInNumber(text, i);
+  if (c !== undefined && INVISIBLE.test(c)) return fault(i, "Invisible character {token}: only spaces, tabs and line breaks may stand between values", `U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
   switch (expected) {
-    case "text":
-      return faultInText(text, i);
-    case "number":
-      return faultInNumber(text, i);
     case "value":
-      if (c === undefined && open >= 0 && !inObject) return { message: 'Unclosed array: a closing "]" is missing', offset: open };
-      if (c === "]" && open >= 0 && !inObject) return { message: 'Trailing comma: remove the comma before "]"', offset: commaBefore(text, i) };
+      if (c === undefined && open >= 0 && !inObject) return fault(open, OPEN_LIST);
+      if (c === "]" && open >= 0 && !inObject) return fault(commaBefore(text, i), 'Trailing comma: remove the comma before "]"');
       return faultInValue(text, i);
     case "nameOrEnd":
     case "name":
-      if (c === undefined) return { message: 'Unclosed object: a closing "}" is missing', offset: open };
-      if (isComment(text, i)) return { message: COMMENT, offset: i };
-      if (c === "'") return { message: "Property names must use double quotes, not single quotes", offset: i };
-      if (c === "}") return { message: 'Trailing comma: remove the comma before "}"', offset: commaBefore(text, i) };
-      if (/[A-Za-z_$0-9]/.test(c)) return { message: "Property names must be wrapped in double quotes", offset: i };
-      return { message: `Expected a property name in double quotes but found ${describe(c)}`, offset: i };
+      if (c === undefined) return fault(open, OPEN_OBJECT);
+      if (isComment(text, i)) return fault(i, COMMENT);
+      if (c === "'") return fault(i, "Property names must use double quotes, not single quotes");
+      if (c === "}") return fault(commaBefore(text, i), 'Trailing comma: remove the comma before "}"');
+      if (/[\p{L}_$0-9]/u.test(c)) return fault(i, "Property names must be wrapped in double quotes");
+      return fault(i, "Expected a property name in double quotes but found {token}", signAt(text, i));
     case "colon":
-      if (isComment(text, i)) return { message: COMMENT, offset: i };
-      return { message: `Expected ":" after the property name but found ${describe(c)}`, offset: i };
+      if (c === undefined) return fault(i, 'Unexpected end of the document: ":" and a value are missing');
+      if (isComment(text, i)) return fault(i, COMMENT);
+      return fault(i, 'Expected ":" after the property name but found {token}', signAt(text, i));
     case "commaOrEnd":
-      if (c === undefined) return { message: inObject ? 'Unclosed object: a closing "}" is missing' : 'Unclosed array: a closing "]" is missing', offset: open };
-      if (isComment(text, i)) return { message: COMMENT, offset: i };
-      if (inObject) return c === '"' ? { message: "Missing comma between properties", offset: i } : { message: `Expected "," or "}" but found ${describe(c)}`, offset: i };
-      if (c === ":") return { message: 'Unexpected ":" in an array. Did you mean to use an object with { }?', offset: i };
-      if (c === "}") return { message: 'Expected "," or "]" but found "}"', offset: i };
-      return { message: "Missing comma between array items", offset: i };
+      if (c === undefined) return fault(open, inObject ? OPEN_OBJECT : OPEN_LIST);
+      if (isComment(text, i)) return fault(i, COMMENT);
+      if (inObject) return c === '"' ? fault(i, "Missing comma between properties") : fault(i, 'Expected "," or "}" but found {token}', signAt(text, i));
+      if (c === ":") return fault(i, 'Unexpected ":" in an array. Did you mean to use an object with { }?');
+      if (c === "}") return fault(i, 'Expected "," or "]" but found "}"');
+      return fault(i, "Missing comma between array items");
     case "nothing":
-      if (isComment(text, i)) return { message: COMMENT, offset: i };
-      return { message: `Unexpected ${describe(c)} after the end of the JSON value`, offset: i };
+      if (isComment(text, i)) return fault(i, COMMENT);
+      return fault(i, LEFT_OVER, signAt(text, i));
   }
 }
 
@@ -511,17 +515,14 @@ export function scan(text: string, lines = false): DocIndex {
     faultCount++;
     if (faults.length < MAX_FAULTS) {
       const inside = cur > top;
-      let fault =
-        total === 0 && i >= n && expected === "value" && cur === top
-          ? { message: "The document is empty", offset: 0 }
-          : explain(text, expected, i, inside ? start[cur] : -1, inside && kind[cur] === OBJECT);
+      let found = total === 0 && i >= n && expected === "value" && cur === top ? fault(0, "The document is empty") : explain(text, expected, i, inside ? start[cur] : -1, inside && kind[cur] === OBJECT);
       if (lines) {
         // A line that is cut off runs into the next one: judge it by itself.
         const stop = text.indexOf("\n", lineAt);
         const alone = stop !== -1 && i > stop ? scan(text.slice(lineAt, stop)).faults[0] : undefined;
-        if (alone) fault = { message: alone.message, offset: alone.offset + lineAt };
+        if (alone) found = { said: alone.said, offset: alone.offset + lineAt };
       }
-      faults.push({ ...fault, ...locate(text, fault.offset) });
+      faults.push({ ...found, message: inEnglish(found.said), ...locate(text, found.offset) });
     }
     if (!lines) {
       read = Math.min(i, n);
@@ -594,7 +595,7 @@ export function scan(text: string, lines = false): DocIndex {
 export function readDocument(text: string, hint: "json" | "lines" | "auto" = "auto"): DocIndex {
   if (hint === "lines") return scan(text, true);
   const doc = scan(text);
-  if (hint === "json" || !doc.faults.length || !/after the end of the JSON value$/.test(doc.faults[0].message)) return doc;
+  if (hint === "json" || doc.faults[0]?.said.key !== LEFT_OVER) return doc;
   const rows = scan(text, true);
   const read = rows.length ? rows.count[0] : 0;
   return read >= 2 && rows.faultCount <= read / 4 ? rows : doc;
@@ -660,21 +661,27 @@ export function pathOf(doc: DocIndex, node: number): PathSegment[] {
   return path.reverse();
 }
 
+/** A place in a list as text: 0, 1, 2, but not "", " 1", "01" or "1e0". */
+const isPlace = (text: string) => /^(?:0|[1-9]\d{0,14})$/.test(text);
+
 /** The child with this name (the last one if it is repeated, as every parser does) or position, or -1. */
 export function childAt(doc: DocIndex, node: number, segment: PathSegment): number {
   const stop = node + doc.size[node];
   if (doc.kind[node] === ARRAY) {
-    const at = Number(segment);
+    const at = typeof segment === "number" || isPlace(segment) ? Number(segment) : -1;
     if (!Number.isInteger(at) || at < 0 || at >= doc.count[node]) return -1;
     let child = node + 1;
     for (let k = 0; k < at; k++) child += doc.size[child];
     return child;
   }
   if (doc.kind[node] !== OBJECT) return -1;
-  const wanted = JSON.stringify(String(segment));
+  // A name without escapes stands in the text as it is, also one with half of an emoji in it.
+  const name = String(segment);
+  const wanted = `"${name}"`;
+  const bare = !/["\\\u0000-\u001F]/.test(name);
   let found = -1;
   for (let child = node + 1; child < stop; child += doc.size[child]) {
-    if (doc.escaped[child] & 2 ? nameOf(doc, child) === segment : doc.text.startsWith(wanted, doc.name[child])) found = child;
+    if (doc.escaped[child] & 2 ? nameOf(doc, child) === name : bare && doc.text.startsWith(wanted, doc.name[child])) found = child;
   }
   return found;
 }
@@ -724,18 +731,50 @@ export interface Repeated {
   name: string;
 }
 
-/** Names that occur twice in one object. Programs keep only the last one, so this is worth a warning. */
+/** Names that occur more than once in one object. Programs keep only the last one, so this is worth a warning. */
 export function repeatedNames(doc: DocIndex, limit = 50): Repeated[] {
   const found: Repeated[] = [];
-  const seen = new Set<string>();
+  const { text, kind, count, size, name, escaped } = doc;
+  /** A number for every name: equal names have the same one. Millions of names are not made into texts for this. */
+  const sumOf = (child: number): number => {
+    let sum = 7;
+    if (escaped[child] & 2) {
+      const words = nameOf(doc, child) as string;
+      for (let k = 0; k < words.length; k++) sum = (Math.imul(sum, 31) + words.charCodeAt(k)) | 0;
+      return sum;
+    }
+    for (let k = name[child] + 1; ; k++) {
+      const c = text.charCodeAt(k);
+      if (c === 34) return sum;
+      sum = (Math.imul(sum, 31) + c) | 0;
+    }
+  };
+  const few = new Int32Array(16);
+  const many = new Set<number>();
   for (let node = 0; node < doc.length && found.length < limit; node++) {
-    if (doc.kind[node] !== OBJECT || doc.count[node] < 2) continue;
-    seen.clear();
-    const stop = node + doc.size[node];
-    for (let child = node + 1; child < stop; child += doc.size[child]) {
+    if (kind[node] !== OBJECT || count[node] < 2) continue;
+    const stop = node + size[node];
+    const small = count[node] <= few.length;
+    let known = 0;
+    let twins = false;
+    many.clear();
+    for (let child = node + 1; child < stop && !twins; child += size[child]) {
+      const sum = sumOf(child);
+      if (small) {
+        for (let k = 0; k < known; k++) if (few[k] === sum) twins = true;
+        few[known++] = sum;
+      } else {
+        twins = many.has(sum);
+        many.add(sum);
+      }
+    }
+    if (!twins) continue;
+    // Two of them look alike: now with the names themselves, because other names can have the same number.
+    const names = new Set<string>();
+    for (let child = node + 1; child < stop && found.length < limit; child += size[child]) {
       const key = nameOf(doc, child) as string;
-      if (seen.has(key) && found.length < limit) found.push({ node: child, name: key });
-      seen.add(key);
+      if (names.has(key)) found.push({ node: child, name: key });
+      names.add(key);
     }
   }
   return found;

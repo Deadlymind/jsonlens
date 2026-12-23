@@ -30,10 +30,11 @@ function offsetOf(text: string, line: number, column = 1): number {
 
 async function convert(engine: Engine, { input, from, to, reading, writing }: Conversion, version: number): Promise<Exported> {
   const { text, name } = input;
-  const json = from === "yaml" ? await readYaml(text) : from === "csv" ? await readCsv(text, reading) : text;
-  const { faults } = await engine.open(json, from === "json" && /\.(jsonl|ndjson)$/i.test(name) ? "lines" : "auto", version);
-  if (faults[0]) throw new EngineError({ kind: "possible", message: faults[0].message, fault: faults[0] });
-  return engine.ask("export", { format: to, options: writing });
+  const json = from === "yaml" ? await readYaml(text) : from === "csv" ? await readCsv(text, reading) : { text, notes: [] };
+  const { faults } = await engine.open(json.text, from === "json" && /\.(jsonl|ndjson)$/i.test(name) ? "lines" : "auto", version);
+  if (faults[0]) throw new EngineError({ kind: "possible", said: faults[0].said, fault: faults[0] });
+  const written = await engine.ask("export", { format: to, options: writing });
+  return { ...written, notes: [...json.notes, ...written.notes] };
 }
 
 let versions = 0;

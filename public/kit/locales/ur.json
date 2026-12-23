@@ -51,6 +51,7 @@
   "Turn it into a favicon": "فیویکون بنائیں",
   "Build colour palettes and scales, and check their contrast.": "رنگوں کے پیلیٹ اور اسکیل بنائیں اور ان کا کنٹراسٹ جانچیں۔",
   "Pick its colours": "اس کے رنگ چنیں",
+  "Make a gradient from it": "گریڈیئنٹ بنائیں",
   "Design CSS gradients, shadows and glass effects by eye.": "CSS گریڈینٹ، شیڈو اور شیشے کے ایفیکٹ دیکھ دیکھ کر ڈیزائن کریں۔",
   "Optimise, edit and convert SVG files.": "SVG فائلوں کو آپٹیمائز، ایڈٹ اور کنورٹ کریں۔",
   "Clean up the SVG": "SVG صاف کریں",
@@ -144,5 +145,7 @@
   "Not every file could be opened.": "کچھ فائلیں نہیں کھل سکیں۔",
   "Left out: {names}": "چھوڑ دی گئیں: {names}",
   "Only {name} was opened.": "صرف {name} کھولی گئی۔",
-  "This app takes one file at a time.": "یہ ایپ ایک وقت میں ایک ہی فائل کھولتی ہے۔"
+  "This app takes one file at a time.": "یہ ایپ ایک وقت میں ایک ہی فائل کھولتی ہے۔",
+  "You also changed this in the classic design.": "آپ نے اسے کلاسک ڈیزائن میں بھی بدلا تھا۔",
+  "Open that version": "وہ ورژن کھولیں"
 }

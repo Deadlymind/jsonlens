@@ -1,5 +1,5 @@
 "use client";
-import { CircleCheck, Ellipsis, ListChecks, Map as MapIcon, Ruler, WandSparkles } from "lucide-react";
+import { CircleCheck, Ellipsis, ListChecks, Map as MapIcon, Ruler, TriangleAlert, WandSparkles } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useMemo, useRef, useState } from "react";
 import type { FieldHandle } from "@/components/editor/code-field";
@@ -43,7 +43,7 @@ function Faults({ report, onRule }: { report: Report; onRule: (fault: ReportFaul
                 {fault.because?.[0] ? ` (${sayFault(fault.because[0])})` : ""}
               </span>
             </button>
-            <button type="button" className="fault-rule data" title={t("Show the rule in the schema")} onClick={() => onRule(fault)}>
+            <button type="button" className="fault-rule data" translate="no" title={t("Show the rule in the schema")} onClick={() => onRule(fault)}>
               {fault.rule === "oneOfSeveral" ? "oneOf" : fault.rule === "false" ? "false" : fault.rule}
             </button>
           </div>
@@ -53,7 +53,12 @@ function Faults({ report, onRule }: { report: Report; onRule: (fault: ReportFaul
   );
 }
 
-const PROBLEMS = { pattern: "This pattern cannot be read: {text}", reference: "This reference leads nowhere: {text}", type: "There is no such type: {text}" };
+const PROBLEMS = {
+  pattern: "This pattern cannot be read: {text}",
+  reference: "This reference leads nowhere: {text}",
+  address: "This schema is somewhere else and is not loaded: {text}",
+  type: "There is no such type: {text}",
+};
 
 /** A schema beside the document it describes. What breaks a rule is a sentence in the list and a bright block on the map. */
 export function SchemaTool({ checking, check, onChange, onInfer }: { checking: Checking; check: Check; onChange: (next: Checking) => void; onInfer: (options: Checking["options"]) => void }) {
@@ -96,7 +101,7 @@ export function SchemaTool({ checking, check, onChange, onInfer }: { checking: C
             <button type="button" className="plain" onClick={() => field.current?.show(wrong.offset)}>
               {placeLabel(wrong.line, wrong.column)}
             </button>{" "}
-            <span>{say(wrong.message)}</span>
+            <span>{say(wrong.said)}</span>
           </p>
         ) : null}
       </section>
@@ -111,10 +116,16 @@ export function SchemaTool({ checking, check, onChange, onInfer }: { checking: C
               setPart("schema");
               field.current?.show(fault.ruleOffset);
             }} />
+          ) : report.problems.length ? (
+            <div className="schema-fits part">
+              <TriangleAlert size={30} aria-hidden="true" />
+              <p>Not everything could be checked.</p>
+              <p>No fault was found, but parts of the schema could not be used. They are listed below.</p>
+            </div>
           ) : (
             <div className="schema-fits">
               <CircleCheck size={30} aria-hidden="true" />
-              <p>The document fits the schema.</p>
+              <p>{report.skipped.length ? "The document fits every rule that was checked." : "The document fits the schema."}</p>
               <p>Change a rule in the schema, or a value in the document, and see what breaks.</p>
             </div>
           )

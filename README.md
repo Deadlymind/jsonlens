@@ -11,7 +11,7 @@ JSONLens draws a JSON document to scale: every value is a block, and its area is
 - **Text, tree and map of one document.** Choose a value in one of them and the others follow. The path is always on top, the search always in the same place.
 - **Edit in the tree and in the table**: change, add, rename, remove, duplicate and reorder values. Every change is written back into the text with its spacing kept, and every step can be undone.
 - **The map** zooms with a click, the wheel or the keys, and puts long lists together in runs, so a file of 25 MB is one picture too.
-- **Mend broken JSON**: the fracture shows on the map, with line, column and a plain sentence. "Mend it" repairs commas, quotes, names, comments, Python words, cut-off endings and more, lists what it did, and touches nothing else.
+- **Mend broken JSON**: the fracture shows on the map, with line, column and a plain sentence. "Mend it" repairs commas, quotes, names, comments, Python words, cut-off endings and more, lists what it did, shows the old and the new words where it had to guess, and touches nothing else.
 - **Search** words, or ask with JSONPath (RFC 9535, plus `=~` for regular expressions). Matches light up in all views and can be copied or saved.
 - **Table** for every list: sort, filter (`>40`, `!draft`, `=`), hide columns, change cells, save as CSV, JSON or JSON Lines.
 - **Compare** two versions value by value. Items of a list are matched by their id or their content, not only by position, and in long texts the words that differ are marked. Save the difference as a JSON Patch (RFC 6902).
@@ -26,12 +26,13 @@ There is no server that receives anything. The site is static HTML, CSS and Java
 
 ## How it is built
 
-Next.js 16 as a static export, React 19, TypeScript, CodeMirror 6, `yaml` and PapaParse. Everything else is written for this project or shared by the Loadout apps; there is no component library and no chart library.
+Next.js 16 as a static export, React 19, TypeScript, CodeMirror 6 and `yaml`. Everything else is written for this project or shared by the Loadout apps; there is no component library and no chart library.
 
-- **One index instead of objects.** `scan.ts` reads the text once and writes kind, place, parent, size and byte count of every value into typed arrays. All views work on that index. No number is ever turned into a JavaScript number, so `12345678901234567890` and `1.50` survive every edit, sort, comparison and conversion.
+- **One index instead of objects.** `scan.ts` reads the text once and writes kind, place, parent, size and byte count of every value into typed arrays. All views work on that index. What is written never goes through a JavaScript number, so `12345678901234567890` and `1.50` survive every edit, sort, comparison and conversion.
 - **Every change is a patch on the text.** Typing, the tree, the table and "Mend it" all produce the same small patches, so one undo history covers them all. After a change the selection, the open branches and the zoom find their place in the new text again.
-- **On the page or in a worker, with the same answers.** `engine.ts` handles documents of up to 300,000 characters on the spot and hands larger ones to a Web Worker. No view can tell the difference. YAML and CSV have a second worker that loads its libraries with the first such file.
+- **On the page or in a worker, with the same answers.** `engine.ts` handles documents of up to 300,000 characters on the spot and hands larger ones to a Web Worker. No view can tell the difference. YAML and CSV have a second worker, so the YAML library is only loaded with the first such file.
 - **Texts of any length in the editor.** Above five million characters the editor holds the part around the selected value. Edits there become patches on the whole text.
+- **Exact, or said.** A conversion comes back exactly as it was, or a sentence below the result says what another notation has no place for. Tests with thousands of random documents hold it to that.
 - **The map** (`treemap.ts`) is a squarified treemap that gives every value the same number of pixels per byte, frames and names included. A name or a value is only written where all of it fits.
 - **The fault-tolerant reader** goes on after a mistake, so tree and map show everything up to the fracture, and "Mend it" is a list of patches with a reason each.
 
@@ -63,5 +64,5 @@ Useful addresses: `/viewer/?sample=ferry-broken`, `/viewer/?sample=large`, `/vie
 
 - Files above 200 MB are refused, and the memory of the device may set a lower limit.
 - The tree shows at most 600,000 rows at once.
-- Nested names become `address.city` in CSV, so names that contain a dot themselves do not come back the same way. The nesting can be switched off.
+- Nested names become `address.city` in CSV, so names that contain a dot themselves may not come back the same way. The viewer says so when it happens, and the nesting can be switched off.
 - Mending is a best guess at what was meant. Comments are removed, because JSON has none.

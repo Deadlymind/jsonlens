@@ -1,4 +1,5 @@
 import type { Patch } from "./patches";
+import { SaidError } from "./said";
 import { ARRAY, OBJECT, childrenOf, entryStart, nameEnd, nameOf, scan, type DocIndex } from "./scan";
 import { StringSink, writeJson } from "./write";
 
@@ -24,7 +25,7 @@ export interface Plan {
   carried?: { from: number; to: number; at: number }[];
 }
 
-export class EditError extends Error {}
+export class EditError extends SaidError {}
 
 const NAME_TAKEN = "This object already has a value with that name.";
 
@@ -84,7 +85,7 @@ function fitted(value: string, unit: string, base: string, oneLine: boolean, air
   const text = value.trim();
   const doc = scan(text);
   const [fault] = doc.faults;
-  if (fault) throw new EditError(fault.message);
+  if (fault) throw new EditError(fault.said.key, fault.said.vars);
   if (doc.kind[0] > ARRAY || doc.count[0] === 0) return doc.kind[0] > ARRAY ? text : doc.kind[0] === OBJECT ? "{}" : "[]";
   const sink = new StringSink();
   if (oneLine || unit === "") writeJson(doc, 0, airy ? { indent: " ", width: Number.MAX_SAFE_INTEGER } : { indent: "", width: 0 }, sink);

@@ -2,15 +2,17 @@
 import { ArrowUpRight, Copy, Download } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Menu, MenuItem } from "@/components/ui/menu";
+import { NoteList } from "@/components/ui/note-list";
 import { t } from "@/i18n";
 import { SendMenu, copy, fileName, save, toast } from "@/kit";
 import { attempt } from "@/lib/attempt";
 import type { JsonDocument } from "@/lib/document";
 import { stem } from "@/lib/files";
+import type { Delimiter } from "@/lib/json/csv";
 import type { ExportFormat, Exported } from "@/lib/json/session";
-import type { Delimiter } from "@/lib/json/table";
 import { useDocument, usePreferences } from "@/lib/use-document";
-import { countLabel, say } from "@/lib/words";
+import type { Note } from "@/lib/json/notes";
+import { countLabel } from "@/lib/words";
 import type { Compared } from "./use-comparison";
 import type { Check } from "./use-check";
 import type { Converted } from "./use-conversion";
@@ -21,6 +23,11 @@ import { ENDINGS, TYPES, outputName, type Conversion, type Named } from "./work"
 
 const blobOf = (text: string, ending: string) => new Blob([text], { type: TYPES[ending] ?? "text/plain" });
 const saveText = (text: string, name: string, ending: string) => save(blobOf(text, ending), fileName(stem(name), ending, "document"));
+
+/** Another notation may have no word for something. Whoever takes the text away hears about it. */
+const sayNotes = (words: string, notes: readonly Note[]) => {
+  if (notes.length) toast.info(words, { id: "notes", duration: 6000 + 3000 * notes.length, description: <NoteList notes={notes} className="note-lines" /> });
+};
 
 /** What a menu for exports looks like from the outside: always the same button at the same place. */
 function Frame({ children, disabled }: { children: ReactNode; disabled?: boolean }) {
@@ -72,6 +79,8 @@ export function DocumentExport({ doc }: { doc: JsonDocument }) {
   const { indent } = usePreferences();
   const [part, setPart] = useState<"all" | "chosen">("all");
   const empty = !length;
+  // One value on each line is no JSON document: apps that read JSON could do nothing with it.
+  const sent = summary?.lines ? { name: fileName(stem(name), "jsonl", "document"), type: "text/plain" } : { name: fileName(stem(name), "json", "document"), type: TYPES.json };
   const broken = Boolean(summary?.faultCount);
   const chosen = part === "chosen" && selection !== null && selection.node > 0;
   const label = chosen ? (selection.name ?? String(selection.order)) : stem(name);
@@ -80,14 +89,15 @@ export function DocumentExport({ doc }: { doc: JsonDocument }) {
     doc.engine.ask("export", { format, node: chosen ? selection.node : 0, options: { indent, sort: false, delimiter: ",", header: true, nested: true, rootName: "Root" } });
   const take = (format: ExportFormat) =>
     attempt(async () => {
-      const { text, list, empty: nothing } = await make(format);
+      const { text, notes, empty: nothing } = await make(format);
       if (nothing) {
         toast.info(t("The array is empty, so there are no rows to write."), { id: "trouble" });
         return;
       }
       const ending = RICH[format] ?? "txt";
-      save(new Blob([text], { type: TYPES[ending] ?? (ending.endsWith("json") ? TYPES.json : "text/plain") }), fileName(label, ending, "document"));
-      if (list) toast.info(t("Used the \"{token}\" array as the rows.", { token: list }), { id: "rows" });
+      const file = fileName(label, ending, "document");
+      save(new Blob([text], { type: TYPES[ending] ?? (ending.endsWith("json") ? TYPES.json : "text/plain") }), file);
+      sayNotes(t("Saved {name}", { name: file }), notes);
     });
 
   return (
@@ -95,7 +105,7 @@ export function DocumentExport({ doc }: { doc: JsonDocument }) {
       <div className="menu-form">
         <label>
           <span>File name</span>
-          <input className="field" value={name} spellCheck={false} autoComplete="off" onChange={(event) => doc.rename(event.target.value)} />
+          <input className="field" translate="no" value={name} spellCheck={false} autoComplete="off" onChange={(event) => doc.rename(event.target.value)} />
         </label>
       </div>
       <MenuItem icon={<Download size={18} aria-hidden="true" />} keys="mod+s" more="Exactly the text you see" disabled={empty} onSelect={() => saveDocument(doc)}>
@@ -124,7 +134,7 @@ export function DocumentExport({ doc }: { doc: JsonDocument }) {
       ))}
       {empty ? null : (
         <div className="menu-form">
-          <SendMenu like={{ name: fileName(stem(name), "json", "document"), type: TYPES.json }} make={() => [new File([doc.fileText()], fileName(stem(name), "json", "document"), { type: TYPES.json })]} className="btn small" />
+          <SendMenu like={sent} make={() => [new File([doc.fileText()], sent.name, { type: sent.type })]} className="btn small" />
         </div>
       )}
     </Frame>
@@ -142,15 +152,18 @@ export const SEPARATORS: readonly [Delimiter, string][] = [
 
 export function saveTable(doc: JsonDocument, { info, hidden, name }: TableData, delimiter: Delimiter = ","): Promise<boolean> {
   return attempt(async () => {
-    if (info) saveText(await doc.engine.ask("tableText", { as: "csv", hidden, delimiter }), name, "csv");
-    else toast.info(doc.text.trim() ? t("There is no list in this document, so there is nothing to show as a table.") : t("Paste or open a document first."), { id: "trouble" });
+    if (info) {
+      const { text, notes } = await doc.engine.ask("tableText", { as: "csv", hidden, delimiter });
+      saveText(text, name, "csv");
+      sayNotes(t("Saved {name}", { name: fileName(stem(name), "csv", "document") }), notes);
+    } else toast.info(doc.text.trim() ? t("There is no list in this document, so there is nothing to show as a table.") : t("Paste or open a document first."), { id: "trouble" });
   });
 }
 
 export function TableExport({ doc, table }: { doc: JsonDocument; table: TableData }) {
   const [delimiter, setDelimiter] = useState<Delimiter>(",");
   const { info, hidden, name } = table;
-  const text = (as: "csv" | "json" | "lines", separator = delimiter) => doc.engine.ask("tableText", { as, hidden, delimiter: separator });
+  const text = async (as: "csv" | "json" | "lines", separator = delimiter) => (await doc.engine.ask("tableText", { as, hidden, delimiter: separator })).text;
   return (
     <Frame disabled={!info}>
       <p className="menu-title">{countLabel(info?.rows ?? 0, "{count} row as you see it", "{count} rows as you see them")}</p>
@@ -255,7 +268,7 @@ export function SchemaExport({ schema, check, lines }: { schema: Named; check: C
         Copy the schema
       </MenuItem>
       <hr />
-      <MenuItem icon={<Copy size={18} aria-hidden="true" />} disabled={!faults} more={faults ? undefined : say("The document fits, so there are no faults to list.")} onSelect={() => void copy(lines(), t("List of faults copied"))}>
+      <MenuItem icon={<Copy size={18} aria-hidden="true" />} disabled={!faults} more={faults ? undefined : t("The document fits, so there are no faults to list.")} onSelect={() => void copy(lines(), t("List of faults copied"))}>
         Copy the list of faults
       </MenuItem>
     </Frame>

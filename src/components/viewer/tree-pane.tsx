@@ -5,7 +5,7 @@ import { Menu, MenuItem, type MenuHandle } from "@/components/ui/menu";
 import { useMedia } from "@/components/ui/use-media";
 import { useVirtual } from "@/components/ui/use-virtual";
 import { t } from "@/i18n";
-import { toast } from "@/kit";
+import { toast, useCommands } from "@/kit";
 import type { Finding } from "@/lib/document";
 import { ARRAY, OBJECT, TEXT } from "@/lib/json/scan";
 import type { TreeRow } from "@/lib/json/tree-rows";
@@ -54,10 +54,19 @@ function Tree() {
   const height = coarse ? 44 : 27;
   const { attach, box, from, to, show, page } = useVirtual(rows, height);
   const input = useMemo(() => [{ from, to }] as [{ from: number; to: number }], [from, to]);
-  const answer = useAnswer(doc.engine, stampOf(state), "rows", input);
+  const answer = useAnswer(doc.engine, stampOf(state), "rows", state.summary ? input : null);
   const menu = useRef<MenuHandle>(null);
   const [editing, setEditing] = useState<{ what: Editing; node: number; version: number; start: string } | null>(null);
   const at = selection?.row ?? -1;
+
+  const group = t("Tree");
+  useCommands([
+    { id: "tree-rows", title: t("Row above or below"), group, keys: ["up", "down"] },
+    { id: "tree-open", title: t("Open a branch, or go into it"), group, keys: "right" },
+    { id: "tree-close", title: t("Close a branch, or go out of it"), group, keys: "left" },
+    { id: "tree-ends", title: t("First or last row"), group, keys: ["home", "end"] },
+    { id: "tree-rename", title: t("Rename"), group, keys: "f2" },
+  ]);
 
   const follow = useEffectEvent(() => {
     if (at >= 0) show(at, chosen.by === "tree" ? "nearest" : "center");
@@ -75,7 +84,7 @@ function Tree() {
   const edit = async (what: Editing) => {
     const now = doc.snapshot().selection;
     if (!now) return;
-    if (what === "name" ? now.inside !== OBJECT : now.kind <= ARRAY || now.cut || (now.words ?? "").includes("\n") || (now.words ?? "").length > 160) {
+    if (what === "name" ? now.inside !== OBJECT : now.kind <= ARRAY || now.cut || /[\r\n]/.test(now.words ?? "") || (now.words ?? "").length > 160) {
       if (what === "value") await changeValue(desk);
       return;
     }
@@ -167,6 +176,7 @@ function Tree() {
       <Menu ref={menu} label="More for this value">
         <ValueItems from="tree" />
       </Menu>
+      {state.slow === "reading" && !state.summary ? <p className="pane-empty">Reading the document…</p> : null}
       {rows === 0 && !state.reading ? <p className="pane-empty">{state.length ? "There is nothing to show here: the text is broken from the first character." : "The tree grows here as soon as there is a document."}</p> : null}
       <p className="sr" aria-live="polite" data-user-content="">
         {finding && finding.at >= 0 && selection && chosen.by === "find" ? pathLabel(selection.path) : ""}
@@ -196,7 +206,7 @@ export function TreePane({ only, onOnly }: { only: PaneName | null; onOnly: (nam
               Tree
             </button>
             <button type="button" aria-pressed={matches} onClick={() => turn(true)}>
-              {countLabel(result.total, "{count} match", "{count} matches", result.truncated)}
+              {countLabel(result.total, "{count} match", "{count} matches", { plus: result.truncated })}
             </button>
           </span>
         ) : (

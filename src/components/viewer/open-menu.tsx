@@ -1,5 +1,6 @@
 "use client";
 import { ClipboardPaste, Eraser, FileInput, FolderOpen, History } from "lucide-react";
+import { useMemo } from "react";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { LARGE, samples } from "@/lib/samples";
 import { usePreferences } from "@/lib/use-document";
@@ -13,6 +14,8 @@ export function OpenMenu({ opening, drafts }: { opening: Opening; drafts: Drafts
   const { tool, doc } = useDesk();
   const { remember } = usePreferences();
   const { earlier } = drafts;
+  // Letters are not bytes, and everywhere else a size is given in bytes.
+  const size = useMemo(() => (earlier ? sizeLabel(new Blob([earlier.text]).size) : ""), [earlier]);
   const pair = tool === "compare";
   const own = !pair && tool !== "convert";
   return (
@@ -40,7 +43,7 @@ export function OpenMenu({ opening, drafts }: { opening: Opening; drafts: Drafts
         </MenuItem>
       )}
       {own && earlier ? (
-        <MenuItem icon={<History size={18} aria-hidden="true" />} more={<span data-user-content="">{`${earlier.name}, ${sizeLabel(earlier.text.length)}`}</span>} onSelect={() => opening.open(earlier)}>
+        <MenuItem icon={<History size={18} aria-hidden="true" />} more={<span data-user-content="">{`${earlier.name}, ${size}`}</span>} onSelect={() => opening.open(earlier)}>
           The document before this one
         </MenuItem>
       ) : null}

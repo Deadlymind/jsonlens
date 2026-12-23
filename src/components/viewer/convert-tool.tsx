@@ -3,6 +3,7 @@ import { ArrowLeftRight, ArrowUpRight, Copy, FileInput, FileOutput } from "lucid
 import dynamic from "next/dynamic";
 import { useRef, useState, type ReactNode } from "react";
 import type { FieldHandle } from "@/components/editor/code-field";
+import { NoteList } from "@/components/ui/note-list";
 import { t } from "@/i18n";
 import { NOTATIONS, type Notation } from "@/lib/files";
 import type { Indent } from "@/lib/json/write";
@@ -190,11 +191,7 @@ export function ConvertTool({ conversion, converted, onChange, opening }: { conv
             {output?.empty ? t("The array is empty, so there are no rows to write.") : trouble ? t("The input could not be converted. The reason is below it.") : busy ? t("Working…") : t(WAITS[to])}
           </p>
         )}
-        {output?.list ? (
-          <p className="table-facts" data-user-content="">
-            {t('Used the "{token}" array as the rows.', { token: output.list })}
-          </p>
-        ) : null}
+        {output?.notes.length ? <NoteList notes={output.notes} /> : null}
       </section>
       <Views list={PARTS} shown={part} onShow={setPart} />
     </div>

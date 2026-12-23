@@ -266,7 +266,11 @@ export function layoutMap(doc: DocIndex, place: Place, width: number, height: nu
         mix: null,
       });
       if (kids.length) draw(kids, inner, level + 1, at, type !== OBJECT);
-      else if (final && holds) blocks[at].mix = mixOf(doc, item.first, item.last);
+      else if (final && holds) {
+        const mix = mixOf(doc, item.first, item.last);
+        // Nothing but empty brackets: drawn like the other places without a value.
+        blocks[at].mix = mix.some(Boolean) ? mix : [0, 0, 0, 1];
+      }
     };
 
     if (kind > ARRAY || doc.count[place.node] === 0) {
@@ -315,7 +319,7 @@ export function layoutMap(doc: DocIndex, place: Place, width: number, height: nu
   return { width, height, place, bytes, scale, blocks };
 }
 
-/** What the values from `first` up to `last` consist of, as shares of their bytes. */
+/** What the values from `first` up to `last` consist of, as shares of their bytes. Empty objects and lists have no share. */
 export function mixOf(doc: DocIndex, first: number, last: number): Mix {
   let text = 0;
   let number = 0;
@@ -329,7 +333,7 @@ export function mixOf(doc: DocIndex, first: number, last: number): Mix {
     else if (kind > NUMBER) bool += doc.bytes[node];
   }
   const all = text + number + bool + none;
-  return all ? [text / all, number / all, bool / all, none / all] : [0, 0, 0, 1];
+  return all ? [text / all, number / all, bool / all, none / all] : [0, 0, 0, 0];
 }
 
 export const wholePlace = (doc: DocIndex, node = 0): Place => ({ node, from: 0, to: doc.length ? doc.count[node] : 0 });

@@ -1,43 +1,14 @@
 "use client";
 import { ChevronRight } from "lucide-react";
-import { useState, type KeyboardEvent, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import { blockTone } from "@/components/map/layers";
 import { t } from "@/i18n";
 import { ARRAY, NULL, NUMBER, OBJECT, TEXT } from "@/lib/json/scan";
 import type { TreeRow } from "@/lib/json/tree-rows";
 import { holdsLabel, kindLabel, sizeLabel } from "@/lib/words";
+import { InlineField } from "./inline-field";
 
 const toneOf = (kind: number) => (kind === TEXT ? "t-text" : kind === NUMBER ? "t-number" : kind === NULL ? "t-null" : kind > NUMBER ? "t-bool" : "t-mark");
-
-/** A small field in the row. Enter keeps what was typed, Escape forgets it. */
-function Field({ label, value, onDone }: { label: string; value: string; onDone: (typed: string | null) => void }) {
-  const [typed, setTyped] = useState(value);
-  const keys = (event: KeyboardEvent) => {
-    event.stopPropagation();
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === "Enter") onDone(typed);
-    else if (event.key === "Escape") onDone(null);
-    else return;
-    event.preventDefault();
-  };
-  return (
-    <input
-      className="row-field"
-      aria-label={label}
-      value={typed}
-      autoFocus
-      spellCheck={false}
-      autoComplete="off"
-      autoCapitalize="off"
-      style={{ width: `${Math.max(8, typed.length + 3)}ch` }}
-      onFocus={(event) => event.target.select()}
-      onChange={(event) => setTyped(event.target.value)}
-      onKeyDown={keys}
-      onBlur={() => onDone(typed)}
-      onClick={(event) => event.stopPropagation()}
-    />
-  );
-}
 
 export type Editing = "name" | "value";
 
@@ -98,13 +69,16 @@ export function Row({ id, row, top, height, chosen, whole, editing, onChoose, on
         <i className="row-toggle" />
       )}
       {holds ? <i className="row-holds">{kind === OBJECT ? "{}" : "[]"}</i> : <i className={`row-kind b-${blockTone(kind)}`} />}
-      {editing?.what === "name" ? <Field label={t("Name")} value={editing.start} onDone={onEdited} /> : <b className={item ? "row-order" : undefined}>{depth === 0 && name === null && !item ? whole : (name ?? order)}</b>}
+      {editing?.what === "name" ? <InlineField className="row-field" grows label={t("Name")} value={editing.start} onDone={onEdited} /> : <b className={item ? "row-order" : undefined}>{depth === 0 && name === null && !item ? whole : (name ?? order)}</b>}
       {editing?.what === "value" ? (
-        <Field label={t("Value")} value={editing.start} onDone={onEdited} />
+        <InlineField className="row-field" grows label={t("Value")} value={editing.start} onDone={onEdited} />
       ) : holds ? (
         <>
           {title ? <span className="row-title">{title}</span> : null}
-          <span className="row-count">{holdsLabel(kind, count)}</span>
+          <span className="row-count">
+            {/* The tree runs from left to right in every language, a number with its word does not. */}
+            <bdi>{holdsLabel(kind, count)}</bdi>
+          </span>
           {open || !row.preview ? null : <span className="row-value row-short t-mark">{row.preview}</span>}
         </>
       ) : (
@@ -113,7 +87,7 @@ export function Row({ id, row, top, height, chosen, whole, editing, onChoose, on
           <span className="sr">, {kindLabel(kind)}</span>
         </span>
       )}
-      {holds ? <span className="row-size">{sizeLabel(row.bytes)}</span> : null}
+      {holds ? <span className="row-size"><bdi>{sizeLabel(row.bytes)}</bdi></span> : null}
     </div>
   );
 }

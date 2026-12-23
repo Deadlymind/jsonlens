@@ -59,7 +59,7 @@ export function Question() {
           ))}
         </ul>
         <div id="question-result" aria-live="polite">
-          <h3>{error ? say(error.message) : !typed.trim() ? t("Nothing is asked yet") : countLabel(total, "{count} match", "{count} matches")}</h3>
+          <h3>{error ? say(error.said) : !typed.trim() ? t("Nothing is asked yet") : countLabel(total, "{count} match", "{count} matches")}</h3>
           <ol className="question-items" data-user-content="">
             {items.map(({ node, path, preview }) => (
               <li key={node}>

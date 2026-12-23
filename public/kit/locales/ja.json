@@ -51,6 +51,7 @@
   "Turn it into a favicon": "ファビコンにする",
   "Build colour palettes and scales, and check their contrast.": "カラーパレットと濃淡スケールを作り、コントラストを確認。",
   "Pick its colours": "色を抽出する",
+  "Make a gradient from it": "グラデーションにする",
   "Design CSS gradients, shadows and glass effects by eye.": "CSSのグラデーション・影・ガラス効果を、見ながらデザイン。",
   "Optimise, edit and convert SVG files.": "SVGファイルの最適化・編集・変換。",
   "Clean up the SVG": "SVGを整える",
@@ -144,5 +145,7 @@
   "Not every file could be opened.": "開けなかったファイルがあります。",
   "Left out: {names}": "スキップ: {names}",
   "Only {name} was opened.": "{name} だけを開きました。",
-  "This app takes one file at a time.": "このアプリが一度に開けるファイルは1つです。"
+  "This app takes one file at a time.": "このアプリが一度に開けるファイルは1つです。",
+  "You also changed this in the classic design.": "クラシックデザインでも変更されていました。",
+  "Open that version": "その版を開く"
 }

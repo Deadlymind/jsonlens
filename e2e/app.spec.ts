@@ -309,7 +309,7 @@ test("the work is still there after a reload", async ({ page }) => {
 test("what cannot be opened is explained", async ({ page }) => {
   await start(page);
   await open(page, file("empty.json", ""));
-  await expect(page.getByText("There is nothing in it: the text is empty.")).toBeVisible();
+  await expect(page.getByText("This text is empty, so there is nothing to open.")).toBeVisible();
   await open(page, file("broken.yaml", "a: [1, 2\nb: 3", "text/yaml"));
   await expect(page.locator(".k-toast, [data-kit]").getByText(/Line \d/).first()).toBeVisible();
   // Nothing was lost on the way.

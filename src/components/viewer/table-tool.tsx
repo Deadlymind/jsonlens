@@ -6,7 +6,8 @@ import { Menu, MenuItem, type MenuHandle } from "@/components/ui/menu";
 import { useMedia } from "@/components/ui/use-media";
 import { useVirtual } from "@/components/ui/use-virtual";
 import { t } from "@/i18n";
-import { toast } from "@/kit";
+import { toast, useCommands } from "@/kit";
+import type { PathSegment } from "@/lib/json/paths";
 import { ARRAY, NULL, NUMBER, TEXT } from "@/lib/json/scan";
 import type { TableCell, TableRow } from "@/lib/json/session";
 import type { Column } from "@/lib/json/table";
@@ -14,9 +15,10 @@ import { typedOver } from "@/lib/json/typed";
 import { attempt } from "@/lib/attempt";
 import { useDocument } from "@/lib/use-document";
 import { columnWidths } from "@/lib/widths";
-import { countLabel, factsLabel, numberLabel, pathLabel } from "@/lib/words";
+import { countLabel, exactLabel, factsLabel, numberLabel, pathLabel, roundLabel } from "@/lib/words";
 import { changeValue, removeValue, typeOver } from "./actions";
 import { stampOf, useAnswer, useDesk } from "./desk";
+import { InlineField } from "./inline-field";
 import type { TableData } from "./use-table";
 import { ValueItems } from "./value-menu";
 import type { TableView } from "./work";
@@ -49,31 +51,6 @@ function Share({ column: { kinds, filled }, rows }: { column: Column; rows: numb
   );
 }
 
-/** What is typed into a cell. Enter keeps it, Escape forgets it. */
-function CellField({ start, label, onDone }: { start: string; label: string; onDone: (typed: string | null) => void }) {
-  const [typed, setTyped] = useState(start);
-  return (
-    <input
-      className="cell-field"
-      aria-label={label}
-      value={typed}
-      autoFocus
-      spellCheck={false}
-      autoComplete="off"
-      autoCapitalize="off"
-      onFocus={(event) => event.target.select()}
-      onChange={(event) => setTyped(event.target.value)}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.nativeEvent.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
-        event.preventDefault();
-        onDone(event.key === "Enter" ? typed : null);
-      }}
-      onBlur={() => onDone(typed)}
-    />
-  );
-}
-
 /** Totals of the column with the selected cell. */
 function ColumnFacts({ stamp, column, name }: { stamp: object | null; column: number; name: string }) {
   const { doc } = useDesk();
@@ -88,10 +65,10 @@ function ColumnFacts({ stamp, column, name }: { stamp: object | null; column: nu
       <span>{t("{count} empty", { count: numberLabel(empty) })}</span>
       {numbers ? (
         <>
-          <span>{t("smallest {value}", { value: numberLabel(least, 6) })}</span>
-          <span>{t("largest {value}", { value: numberLabel(most, 6) })}</span>
-          <span>{t("average {value}", { value: numberLabel(sum / numbers, 3) })}</span>
-          <span>{t("sum {value}", { value: numberLabel(sum, 6) })}</span>
+          <span>{t("smallest {value}", { value: exactLabel(least) })}</span>
+          <span>{t("largest {value}", { value: exactLabel(most) })}</span>
+          <span>{t("average {value}", { value: roundLabel(Number(sum) / numbers) })}</span>
+          <span>{t("sum {value}", { value: exactLabel(sum) })}</span>
         </>
       ) : null}
     </p>
@@ -115,6 +92,8 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
   const { attach, box, element, from, to, show, page } = useVirtual(count, height, { head, guess: 30 });
   const menu = useRef<MenuHandle>(null);
   const [editing, setEditing] = useState<(Spot & { start: string }) | null>(null);
+  /** Somebody writes a filter: then the line below says what can be asked. */
+  const [filtering, setFiltering] = useState(false);
   const [side, setSide] = useState({ left: 0, width: 1200 });
 
   // ---- filters: typed at once, used a moment later ----
@@ -165,18 +144,6 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
   lastColumn = Math.min(shown.length, lastColumn + 2);
   const columns = shown.slice(firstColumn, lastColumn).map((column, k) => ({ column, k: firstColumn + k, key: info?.columns[column].key ?? "" }));
 
-  useEffect(() => {
-    if (!element) return;
-    const measure = () => setSide((old) => (Math.abs(old.left - element.scrollLeft) < 40 && old.width === element.clientWidth ? old : { left: element.scrollLeft, width: element.clientWidth }));
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    element.addEventListener("scroll", measure, { passive: true });
-    return () => {
-      observer.disconnect();
-      element.removeEventListener("scroll", measure);
-    };
-  }, [element]);
-
   // ---- following the selection ----
   const node = selection?.node ?? 0;
   const whereInput = useMemo((): [{ node: number }] => [{ node }], [node]);
@@ -197,6 +164,29 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
   /** The place of the keyboard when the chosen value has no cell of its own, such as a missing one. */
   const [spot, setSpot] = useState<Spot | null>(null);
   const here = spot ?? (at.row >= 0 ? { row: at.row, column: Math.max(0, at.column) } : null);
+
+  /** The line below the table can grow. A chosen row that was in sight must not end up under the edge. */
+  const stay = useEffectEvent((was: number, is: number) => {
+    const end = head + ((here?.row ?? -1) + 1) * height;
+    if (here && end <= was && end > is) show(here.row);
+  });
+  useEffect(() => {
+    if (!element) return;
+    let room = element.clientHeight;
+    const measure = () => {
+      const { scrollLeft: left, scrollTop: top, clientWidth: width, clientHeight } = element;
+      setSide((old) => (Math.abs(old.left - left) < 40 && old.width === width ? old : { left, width }));
+      if (clientHeight < room) stay(top + room, top + clientHeight);
+      room = clientHeight;
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    element.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("scroll", measure);
+    };
+  }, [element]);
   const rowAt = async (index: number): Promise<TableRow | null> => rows[index - from] ?? (await doc.engine.ask("tableRows", { from: index, to: index + 1, columns: shown }))[0] ?? null;
 
   const choose = async ({ row, column }: Spot): Promise<{ line: TableRow; cell: TableCell | null } | null> => {
@@ -220,7 +210,7 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
     if (!found || spotted.column < 0) return;
     const { cell } = found;
     const now = doc.snapshot().selection;
-    if (cell && cell.node >= 0 && (cell.kind <= ARRAY || !now || now.cut || (now.words ?? "").length > 400 || (now.words ?? "").includes("\n"))) {
+    if (cell && cell.node >= 0 && (cell.kind <= ARRAY || !now || now.cut || (now.words ?? "").length > 400 || /[\r\n]/.test(now.words ?? ""))) {
       await changeValue(desk);
       return;
     }
@@ -228,16 +218,27 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
   };
 
   /** A cell that is empty because the row has no such name: make it, with everything that leads to it. */
-  const fill = async (line: TableRow, path: readonly string[], text: string) => {
+  const fill = async (line: TableRow, path: readonly PathSegment[], text: string) => {
     const row = await doc.engine.ask("detail", { node: line.node });
     if (!row) return;
     let known = path.length - 1;
     let parent = await doc.engine.ask("detail", { path: [...row.path, ...path.slice(0, known)] });
     while (!parent && known > 0) parent = await doc.engine.ask("detail", { path: [...row.path, ...path.slice(0, --known)] });
     if (!parent) return;
-    const inner = path.slice(known + 1).reduceRight((value, name) => `{${JSON.stringify(name)}:${value}}`, typedOver(text, null));
+    /** A place in a list needs everything before it as well. */
+    const around = (value: string, name: PathSegment) => (typeof name === "number" ? `[${"null,".repeat(name)}${value}]` : `{${JSON.stringify(name)}:${value}}`);
+    const inner = path.slice(known + 1).reduceRight(around, typedOver(text, null));
     const holder = parent;
-    await attempt(() => doc.edit(() => ({ do: "add", parent: holder.node, at: holder.count, name: holder.kind === ARRAY ? null : path[known], value: inner }), { origin: "table", label: t("Add {name}", { name: path.join(".") }) }));
+    const next = path[known];
+    const options = { origin: "table", label: t("Add {name}", { name: path.join(".") }) } as const;
+    const gap = holder.kind === ARRAY && typeof next === "number" ? next - holder.count : 0;
+    await attempt(async () => {
+      if (holder.kind === NULL) await doc.edit(() => ({ do: "set", node: holder.node, value: around(inner, next) }), options);
+      else if (gap > 0) {
+        const now = (await doc.engine.ask("raw", { node: holder.node })).trim().slice(1, -1);
+        await doc.edit(() => ({ do: "set", node: holder.node, value: `[${now}${now.trim() ? "," : ""}${"null,".repeat(gap)}${inner}]` }), options);
+      } else await doc.edit(() => ({ do: "add", parent: holder.node, at: holder.count, name: holder.kind === ARRAY ? null : String(next), value: inner }), options);
+    });
   };
 
   const edited = async (text: string | null) => {
@@ -257,6 +258,12 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
     onView({ ...view, filters: settled, sort: sort?.key !== key ? { key, down: false } : sort.down ? null : { key, down: true } });
   };
 
+  const group = t("Table");
+  useCommands([
+    { id: "table-cells", title: t("Next cell in this direction"), group, keys: ["up", "down", "left", "right"] },
+    { id: "table-ends", title: t("First or last column"), group, keys: ["home", "end"] },
+    { id: "table-edit", title: t("Change the cell"), group, keys: ["enter", "f2"] },
+  ]);
   const keys = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget || !count) return;
     const { key, ctrlKey, metaKey } = event;
@@ -379,7 +386,7 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
                   <b>{key || t("value")}</b>
                   {sorted === "none" ? <ArrowDownUp size={13} aria-hidden="true" className="rest" /> : sorted === "ascending" ? <ArrowUp size={14} aria-hidden="true" /> : <ArrowDown size={14} aria-hidden="true" />}
                 </button>
-                <input value={filters[key] ?? ""} placeholder={t("Filter")} aria-label={t("Filter {name}", { name: key || t("value") })} spellCheck={false} autoComplete="off" autoCapitalize="off" title={column === filled ? undefined : t("Words, =exactly, !without, >10, <=2026-01-01, = for empty")} onChange={(event) => filter(key, event.target.value)} />
+                <input value={filters[key] ?? ""} placeholder={t("Filter")} aria-label={t("Filter {name}", { name: key || t("value") })} spellCheck={false} autoComplete="off" autoCapitalize="off" onFocus={() => setFiltering(true)} onBlur={() => setFiltering(false)} onChange={(event) => filter(key, event.target.value)} />
                 {info ? <Share column={info.columns[column]} rows={info.all} /> : null}
               </div>
             );
@@ -409,7 +416,7 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
                       onDoubleClick={() => void edit({ row: index, column: k })}
                       onContextMenu={(event) => openMenu(event, { row: index, column: k })}
                     >
-                      {editing?.row === index && editing.column === k ? <CellField start={editing.start} label={t("Value")} onDone={(text) => void edited(text)} /> : cell?.text}
+                      {editing?.row === index && editing.column === k ? <InlineField className="cell-field" label={t("Value")} value={editing.start} onDone={(text) => void edited(text)} /> : cell?.text}
                     </div>
                   );
                 })}
@@ -419,8 +426,14 @@ export function TableTool({ table, view, onView }: { table: TableData; view: Tab
         </div>
       </div>
       {info && !count ? <p className="pane-empty">No row fits these filters.</p> : null}
-      {info && filled >= 0 ? <ColumnFacts stamp={stamp} column={filled} name={info.columns[filled]?.key || t("value")} /> : <p className="table-facts">Choose a cell to see the totals of its column. Double-click it to change it.</p>}
-      {info?.cut ? <p className="table-facts">{t("Only the first {count} columns are shown.", { count: numberLabel(info.columns.length) })}</p> : null}
+      {filtering ? (
+        <p className="table-facts">Words, =exactly, !=anything else, !without, &gt;10, &lt;=2026-01-01, = for empty</p>
+      ) : info && filled >= 0 ? (
+        <ColumnFacts stamp={stamp} column={filled} name={info.columns[filled]?.key || t("value")} />
+      ) : (
+        <p className="table-facts">Choose a cell to see the totals of its column. Double-click it to change it.</p>
+      )}
+      {info?.cut ? <p className="table-facts">{t("Only the first {count} columns are shown. A CSV file has all of them.", { count: numberLabel(info.columns.length) })}</p> : null}
       <Menu ref={menu} label="More for this value">
         <ValueItems from="table" />
       </Menu>

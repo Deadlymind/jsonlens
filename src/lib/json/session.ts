@@ -1,12 +1,15 @@
 import { apart, type Part } from "./apart";
+import { freeName, writeCsv, type CsvOptions } from "./csv";
 import { compareDocuments, patchSteps, patchText, type Change, type DiffOptions, type DiffRow } from "./diff";
 import { planEdit, type Edit, type Plan } from "./edit";
 import { pictureOf, titleOf } from "./labels";
-import { mend, type Fix } from "./mend";
+import { MendError, mend, mendLines, type Fix } from "./mend";
 import { linesAround, type Around } from "./paint";
+import { Notes, type Note } from "./notes";
 import { applyPatches, type Patch } from "./patches";
 import { toJsonPath, type PathSegment } from "./paths";
 import { looksLikePath, query, QueryError } from "./query";
+import { SaidError, inEnglish, type Said } from "./said";
 import { suggestPaths, type Suggestion } from "./suggest";
 import {
   ARRAY,
@@ -31,9 +34,9 @@ import {
   type DocIndex,
   type JsonError,
 } from "./scan";
-import { checkDocument, inferSchema, ruleNode, type Checked, type Fault, type InferOptions } from "./schema";
+import { checkDocument, ruleNode, schemaText, type Checked, type Fault, type InferOptions } from "./schema";
 import { nextFound, search } from "./search";
-import { arrange, cellText, cellsOf, readTable, summarise, tablesIn, writeCsv, type Column, type CsvOptions, type Summary as ColumnSummary, type TableModel, type View } from "./table";
+import { arrange, cellText, cellsOf, readTable, rowText, summarise, tablesIn, type Column, type Summary as ColumnSummary, type TableModel, type View } from "./table";
 import { TreeRows, type Carry, type TreeRow } from "./tree-rows";
 import { GROUP, blockOf, layoutMap, mixOf, spanOf, wholePlace, type MapLayout, type MapOptions, type Mix, type Place } from "./treemap";
 import { toTypes } from "./types-write";
@@ -112,7 +115,7 @@ export interface FindResult {
   count: number;
   truncated: boolean;
   computed: number[] | null;
-  error: { message: string; position: number } | null;
+  error: { said: Said; position: number } | null;
   time: number;
 }
 
@@ -191,8 +194,9 @@ export interface ExportOptions {
 
 export interface Exported {
   text: string;
-  /** CSV of an object that holds one list: the list was used, and this is its name. */
-  list?: string;
+  /** What could not be carried over exactly as it was. */
+  notes: Note[];
+  /** There are no rows to write. */
   empty?: boolean;
 }
 
@@ -205,7 +209,12 @@ export interface Whole {
   longest: number;
 }
 
-export class NotPossible extends Error {}
+export class NotPossible extends SaidError {}
+
+const NO_SCHEMA: Said = { key: "A schema is an object, or just true or false." };
+const BROKEN = "Fix the document first: it is not valid JSON.";
+/** So many columns the usual spreadsheets have. */
+const MOST_COLUMNS = 16_384;
 
 const utf8Length = (text: string): number => {
   let bytes = text.length;
@@ -293,7 +302,7 @@ export class Session {
       faultCount: this.text.trim() === "" ? 0 : doc.faultCount,
       read: doc.read,
       length: this.text.length,
-      repeated: doc.length < 400_000 ? repeatedNames(doc, 20).map(({ node, name }) => ({ path: pathOf(doc, node), offset: doc.name[node], name })) : [],
+      repeated: repeatedNames(doc, 20).map(({ node, name }) => ({ path: pathOf(doc, node), offset: doc.name[node], name })),
       time: this.time,
     };
   }
@@ -388,7 +397,7 @@ export class Session {
     const doc = this.read();
     const wanted = place && place.node < doc.length && isContainer(doc, place.node) ? { ...place, to: Math.min(place.to, doc.count[place.node]) } : wholePlace(doc);
     const layout = layoutMap(doc, wanted, width, height, options);
-    return { ...layout, version: this.version, hits: this.hitsIn(layout, this.found), mix: doc.length ? mixOf(doc, ...spanOf(doc, wanted)) : [0, 0, 0, 0] };
+    return { ...layout, version: this.version, hits: this.hitsIn(layout, this.found), mix: mixOf(doc, ...spanOf(doc, wanted)) };
   }
 
   /**
@@ -408,7 +417,7 @@ export class Session {
       trail: this.detail({ node: place.node })?.trail ?? [],
       hits: this.hitsIn(layout, marks ? Int32Array.from(marks).sort() : this.found),
       chosen: inside ? blockOf(doc, layout.blocks, node) : -1,
-      mix: doc.length ? mixOf(doc, ...spanOf(doc, place)) : [0, 0, 0, 0],
+      mix: mixOf(doc, ...spanOf(doc, place)),
     };
   }
 
@@ -466,7 +475,7 @@ export class Session {
         result.computed = matches.computed;
       } catch (error) {
         if (!(error instanceof QueryError)) throw error;
-        result.error = { message: error.message, position: error.position + (typed.length - typed.trimStart().length) };
+        result.error = { said: error.said, position: error.position + (typed.length - typed.trimStart().length) };
       }
     } else if (typed.trim()) {
       const hits = search(doc, typed);
@@ -522,7 +531,7 @@ export class Session {
   foundText({ as }: { as: "values" | "paths" }): string {
     const doc = this.read();
     if (as === "paths") return Array.from(this.foundInOrder, (node) => toJsonPath(pathOf(doc, node))).join("\n");
-    return `[\n${Array.from(this.foundInOrder, (node) => `  ${format(doc, "2", { node }).replaceAll("\n", "\n  ")}`).join(",\n")}\n]`;
+    return `[\n${Array.from(this.foundInOrder, (node) => `  ${format(doc, "2", { node, list: true }).replaceAll("\n", "\n  ")}`).join(",\n")}\n]`;
   }
 
   // ---- changing ----
@@ -541,7 +550,7 @@ export class Session {
   /** The whole text with other spacing, or with sorted names. */
   reformat({ indent, sort }: { indent: Indent; sort?: boolean }): { plan: number; patches: Patch[]; select: number } {
     const doc = this.read();
-    if (doc.faultCount) throw new NotPossible("Fix the document first: it is not valid JSON.");
+    if (doc.faultCount) throw new NotPossible(BROKEN);
     const insert = format(doc, indent, { sort });
     const same = insert === this.text;
     return this.keep({ patches: same ? [] : [{ from: 0, to: this.text.length, insert }], select: 0 }, { by: sort ? "path" : "order" });
@@ -550,16 +559,26 @@ export class Session {
   /** JSON Lines to a list, or a list to JSON Lines. */
   relist({ to }: { to: "lines" | "list" }): { plan: number; patches: Patch[]; select: number } {
     const doc = this.read();
-    if (doc.faultCount) throw new NotPossible("Fix the document first: it is not valid JSON.");
+    if (doc.faultCount) throw new NotPossible(BROKEN);
     if (to === "lines" && doc.kind[0] !== ARRAY) throw new NotPossible("Only a list can become JSON Lines: one line for each item.");
     this.hint = to === "lines" ? "lines" : "auto";
     return this.keep({ patches: [{ from: 0, to: this.text.length, insert: to === "lines" ? toLines(doc) : format(doc, "2", { list: true }) }], select: 0 }, { by: "path" });
   }
 
-  mend(): { plan: number; patches: Patch[]; select: number; fixes: Fix[] } {
-    const { patches, fixes } = mend(this.text);
-    this.hint = "json";
-    return { ...this.keep({ patches, select: fixes[0]?.places[0]?.from ?? 0 }, { by: "patches", rounds: [{ patches }] }), fixes };
+  mend(): { plan: number; patches: Patch[]; select: number; fixes: Fix[]; lines: boolean } {
+    let lines = this.read().lines;
+    let mended: ReturnType<typeof mend>;
+    try {
+      mended = lines ? mendLines(this.text) : mend(this.text);
+    } catch (error) {
+      // A value that goes over several lines makes sense only together with the lines around it.
+      if (!lines || !(error instanceof MendError)) throw error;
+      lines = false;
+      mended = mend(this.text);
+    }
+    const { patches, fixes } = mended;
+    this.hint = lines ? "lines" : "json";
+    return { ...this.keep({ patches, select: fixes[0]?.places[0]?.from ?? 0 }, { by: "patches", rounds: [{ patches }] }), fixes, lines };
   }
 
   // ---- tables ----
@@ -616,56 +635,84 @@ export class Session {
     return this.table ? summarise(doc, this.table.model, this.table.order, column) : null;
   }
 
-  tableText({ as, hidden, delimiter }: { as: "csv" | "json" | "lines"; hidden: readonly string[]; delimiter: CsvOptions["delimiter"] }): string {
+  /** The table as it is shown: only its rows, in this order, and only the columns that are not hidden. */
+  tableText({ as, hidden, delimiter }: { as: "csv" | "json" | "lines"; hidden: readonly string[]; delimiter: CsvOptions["delimiter"] }): Exported {
     const doc = this.read();
     // The document was changed a moment ago, and nobody has looked at the table since.
     if (!this.table && this.asked) this.openTable({ source: Math.max(0, nodeAtPath(doc, this.asked.path)), view: this.asked.view });
-    if (!this.table) return "";
+    if (!this.table) return { text: "", notes: [], empty: true };
     const { model, order } = this.table;
-    const columns = model.columns.flatMap(({ key }, k) => (hidden.includes(key) ? [] : [k]));
-    if (as === "csv") return writeCsv(doc, model, { delimiter, header: true }, order, columns);
-    const all = columns.length === model.columns.length;
-    const cells = new Int32Array(model.columns.length);
-    const rows = Array.from(order, (k) => {
-      const node = model.rows[k];
-      if (all) return format(doc, "min", { node });
-      cellsOf(doc, model, node, cells);
-      const shown = columns.filter((column) => cells[column] >= 0).map((column) => `${JSON.stringify(model.columns[column].key || "value")}:${format(doc, "min", { node: cells[column] })}`);
-      return `{${shown.join(",")}}`;
+    const notes = new Notes();
+    if (as === "csv") {
+      // The screen stops at some hundred columns, a file does not.
+      const whole = model.cut ? readTable(doc, model.source, { ...model.options, limit: MOST_COLUMNS }) : model;
+      if (whole.cut) throw tooWide();
+      const columns = whole.columns.flatMap(({ key }, k) => (hidden.includes(key) ? [] : [k]));
+      return { text: writeCsv(doc, whole, { delimiter, header: true }, order, columns, notes), notes: notes.list };
+    }
+    const without = new Set(model.columns.flatMap(({ key }, k) => (hidden.includes(key) ? [k] : [])));
+    const { named, rows } = model;
+    const nameOfRow = (row: number) => doc.text.slice(doc.name[row], nameEnd(doc, row));
+    if (as === "json") {
+      const written = Array.from(order, (k) => `${named ? `${nameOfRow(rows[k])}:` : ""}${rowText(doc, model, rows[k], without) ?? (doc.kind[rows[k]] === ARRAY ? "[]" : "{}")}`);
+      return { text: format(scan(named ? `{${written.join(",")}}` : `[${written.join(",")}]`), "2"), notes: [] };
+    }
+    // A line has no name of its own, so the name of the row goes into it.
+    const taken = (name: string) => model.columns.some(({ path }) => path[0] === name);
+    const label = JSON.stringify(freeName("name", taken));
+    const lines = Array.from(order, (k) => {
+      const row = rows[k];
+      const text = rowText(doc, model, row, without) ?? (doc.kind[row] === ARRAY ? "[]" : "{}");
+      if (!named) return `${text}\n`;
+      const rest = doc.kind[row] === OBJECT ? text.slice(1, -1) : `"value":${text}`;
+      return `{${label}:${nameOfRow(row)}${rest ? `,${rest}` : ""}}\n`;
     });
-    return as === "lines" ? rows.map((row) => `${row}\n`).join("") : format(scan(`[${rows.join(",")}]`), "2");
+    return { text: lines.join(""), notes: [] };
   }
 
   // ---- other notations ----
 
   export({ format: wanted, options, node = 0 }: { format: ExportFormat; options: ExportOptions; node?: number }): Exported {
     const doc = this.read();
-    if (doc.faultCount) throw new NotPossible("Fix the document first: it is not valid JSON.");
+    if (doc.faultCount) throw new NotPossible(BROKEN);
     if (!doc.length) throw new NotPossible("Paste or open a document first.");
     const branch = node === 0 ? doc : scan(rawOf(doc, node));
+    const notes = new Notes();
+    const written = (text: string): Exported => ({ text, notes: notes.list });
     switch (wanted) {
       case "json":
-        return { text: format(branch, options.indent, { sort: options.sort }) };
+        return written(format(branch, options.indent, { sort: options.sort }));
       case "min":
-        return { text: format(branch, "min", { sort: options.sort }) };
-      case "lines":
-        return { text: toLines(branch, listIn(branch)) };
+        return written(format(branch, "min", { sort: options.sort }));
+      case "lines": {
+        const list = listIn(branch, notes);
+        if (!list && branch.kind[0] !== ARRAY) notes.add("oneRow");
+        const lines = toLines(branch, list);
+        return lines ? written(lines) : { text: "", notes: [], empty: true };
+      }
       case "yaml":
-        return { text: toYaml(branch, options.indent === "4" ? 4 : 2) };
+        return written(toYaml(branch, options.indent === "4" ? 4 : 2, notes));
       case "types":
-        return { text: toTypes(branch, options.rootName) };
+        return written(toTypes(branch, options.rootName));
       case "schema":
-        return { text: `${JSON.stringify(inferSchema(branch), null, 2)}\n` };
+        return written(`${schemaText(branch, 0)}\n`);
       case "csv": {
         if (branch.kind[0] > ARRAY) throw new NotPossible("CSV needs an array of objects (or a single object). This document is a single value.");
-        const list = listIn(branch);
-        const source = list || (branch.kind[0] === OBJECT ? scan(`[${rawOf(branch, 0)}]`) : null);
-        const used = source instanceof Object ? source : branch;
-        const table = readTable(used, source instanceof Object ? 0 : list, { nested: options.nested, lists: options.nested, limit: 5000 });
-        if (!table.rows.length) return { text: "", empty: true };
-        const plain = table.columns.every((column) => /^\d+$/.test(column.key)) && used.kind[table.rows[0]] === ARRAY;
-        const text = writeCsv(used, table, { delimiter: options.delimiter, header: options.header && !plain });
-        return { text, list: list ? (nameOf(branch, list) ?? undefined) : undefined };
+        const list = listIn(branch, notes);
+        const single = !list && branch.kind[0] === OBJECT;
+        if (single) notes.add("oneRow");
+        const used = single ? scan(`[${rawOf(branch, 0)}]`) : branch;
+        let table = readTable(used, list, { nested: options.nested, lists: options.nested, limit: MOST_COLUMNS });
+        if (table.cut && options.nested) {
+          notes.add("together", String(MOST_COLUMNS));
+          table = readTable(used, list, { nested: false, lists: false, limit: MOST_COLUMNS });
+        }
+        if (table.cut) throw tooWide();
+        if (!table.rows.length) return { text: "", notes: [], empty: true };
+        // Rows that are lists have places and no names. Their file starts with the first row.
+        const plain = options.header && table.columns.length > 0 && table.columns.every(({ path }) => typeof path[0] === "number");
+        if (plain) notes.add("noNames");
+        return written(writeCsv(used, table, { delimiter: options.delimiter, header: options.header && !plain }, undefined, undefined, notes));
       }
     }
   }
@@ -674,16 +721,16 @@ export class Session {
 
   infer({ node = 0, options }: { node?: number; options: InferOptions }): string {
     const doc = this.read();
-    if (doc.faultCount) throw new NotPossible("Fix the document first: it is not valid JSON.");
-    return JSON.stringify(inferSchema(doc, node, options), null, 2);
+    if (doc.faultCount) throw new NotPossible(BROKEN);
+    return schemaText(doc, node, options);
   }
 
   check({ schema }: { schema: string }): (Omit<Checked, "faults"> & { faults: (Fault & { path: PathSegment[]; line: number; rule: string; ruleOffset: number })[]; error: null }) | { error: JsonError } {
     const doc = this.read();
-    if (doc.faultCount) throw new NotPossible("Fix the document first: it is not valid JSON.");
+    if (doc.faultCount) throw new NotPossible(BROKEN);
     const rules = scan(schema);
     if (rules.faults.length) return { error: rules.faults[0] };
-    if (rules.kind[0] !== OBJECT && rules.kind[0] !== TRUE && rules.kind[0] !== FALSE) return { error: { message: "A schema is an object, or just true or false.", offset: 0, line: 1, column: 1 } };
+    if (rules.kind[0] !== OBJECT && rules.kind[0] !== TRUE && rules.kind[0] !== FALSE) return { error: { said: NO_SCHEMA, message: inEnglish(NO_SCHEMA), offset: 0, line: 1, column: 1 } };
     const checked = checkDocument(doc, rules);
     return {
       ...checked,
@@ -704,18 +751,23 @@ export class Session {
     changed: number;
     truncated: boolean;
     changes: (Change & { line: number })[];
+    /** The same text, letter by letter. */
+    exact: boolean;
+    /** A name that an object has more than once. Only its last value was compared. */
+    doubled: string | null;
   } {
     const a = readDocument(left);
     const b = readDocument(right);
     const errors: [JsonError | null, JsonError | null] = [a.faults[0] ?? null, b.faults[0] ?? null];
     if (errors[0] || errors[1]) {
       this.compared = null;
-      return { errors, total: 0, lines: 0, added: 0, removed: 0, changed: 0, truncated: false, changes: [] };
+      return { errors, total: 0, lines: 0, added: 0, removed: 0, changed: 0, truncated: false, changes: [], exact: false, doubled: null };
     }
     const { rows, changes, ...rest } = compareDocuments(a, b, options);
     const { lines, first } = belowEachOther(rows);
     this.compared = { rows, lines, changes, left: a, right: b, byPosition: options.byPosition };
-    return { errors, total: rows.length, lines: lines.length, ...rest, changes: changes.map((change) => ({ ...change, line: first[change.row] ?? 0 })) };
+    const doubled = [a, b].flatMap((doc) => repeatedNames(doc, 1))[0]?.name ?? null;
+    return { errors, total: rows.length, lines: lines.length, ...rest, changes: changes.map((change) => ({ ...change, line: first[change.row] ?? 0 })), exact: left === right, doubled };
   }
 
   compareRows({ from, to }: { from: number; to: number }): DiffRow[] {
@@ -804,12 +856,28 @@ function between(list: Int32Array, from: number, to: number): number {
   return lower(to) - lower(from);
 }
 
-/** The list that stands for the whole document: itself, or the only list of objects inside a wrapper. */
-function listIn(doc: DocIndex): number {
+/**
+ * The list that stands for the whole document: itself, or the only list of objects inside a wrapper. What stands
+ * beside such a list is not written, so that is noted.
+ */
+function listIn(doc: DocIndex, notes: Notes): number {
   if (doc.kind[0] !== OBJECT) return 0;
-  const lists: number[] = [];
   const stop = doc.size[0];
-  for (let child = 1; child < stop; child += doc.size[child]) if (doc.kind[child] === ARRAY && doc.count[child] > 0 && doc.kind[child + 1] === OBJECT) lists.push(child);
-  return lists.length === 1 ? lists[0] : 0;
+  let list = 0;
+  let others = 0;
+  let first = "";
+  for (let child = 1; child < stop; child += doc.size[child]) {
+    if (doc.kind[child] === ARRAY && doc.count[child] > 0 && doc.kind[child + 1] === OBJECT) {
+      if (list) return 0;
+      list = child;
+    } else if (++others === 1) first = nameOf(doc, child) as string;
+  }
+  if (!list) return 0;
+  const name = nameOf(doc, list) as string;
+  if (others) notes.add("beside", name, first, others);
+  else notes.add("rows", name);
+  return list;
 }
+
+const tooWide = () => new NotPossible("This table has more than {token} columns. That is more than a spreadsheet can hold.", { token: String(MOST_COLUMNS) });
 

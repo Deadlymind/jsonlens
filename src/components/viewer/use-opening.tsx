@@ -1,14 +1,16 @@
 "use client";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { PasteDialog } from "@/components/ui/paste-dialog";
+import { sayLetters, sayRead } from "@/components/ui/say-read";
 import { locale, t } from "@/i18n";
 import { isWriting, toast, useIntake } from "@/kit";
 import { attempt } from "@/lib/attempt";
 import type { JsonDocument } from "@/lib/document";
-import { ACCEPT, NOTATIONS, hintOf, stem } from "@/lib/files";
+import { ACCEPT, hintOf, stem } from "@/lib/files";
 import { takeOver } from "@/lib/handover";
 import { asJson, fromFile, fromText, type Incoming } from "@/lib/incoming";
 import { fromPointer } from "@/lib/json/paths";
+import { classicDocument } from "@/lib/storage";
 import { LARGE, WRECK, brokenFerry, csvSample, inLanguage, orderAfter, orderBefore, sampleName, samples, yamlSample } from "@/lib/samples";
 import { factsLabel, sizeLabel } from "@/lib/words";
 import { sayWithUndo } from "./actions";
@@ -81,7 +83,7 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
 
   const open = ({ name, text }: Named, isSample = false) => {
     if (!text.trim()) {
-      toast.info(t("There is nothing in it: the text is empty."), { id: "trouble" });
+      toast.info(t("This text is empty, so there is nothing to open."), { id: "trouble" });
       return;
     }
     drafts.putAside();
@@ -119,8 +121,13 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
 
   const receive = async (list: Incoming[], side?: "left" | "right" | null, several = false) => {
     const [first] = list;
-    if (tool === "compare") compareThese(await Promise.all(list.map(asJson)), side, several);
-    else if (tool === "convert") {
+    if (tool === "compare") {
+      const read = await Promise.all(list.map(asJson));
+      compareThese(read, side, several);
+      read.forEach((one, k) => {
+        if (one.notes.length) sayRead(list[k], one);
+      });
+    } else if (tool === "convert") {
       // A text that could be anything is what was chosen here.
       const plain = first.guessed && first.notation === "json" && !/^\s*[[{"]/.test(first.text);
       convertThis(plain ? { ...first, name: `${stem(first.name)}.${conversion.from}`, notation: conversion.from } : first);
@@ -130,16 +137,11 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
     } else {
       const read = await asJson(first);
       open(read);
-      if (read.from === "json") return;
-      toast.info(t("{name} was read as {format} and is JSON now.", { name: first.name, format: NOTATIONS[read.from] }), {
-        id: "read-as",
-        duration: 12_000,
-        action: {
-          label: t("Change how it is read"),
-          onClick: () => {
-            convertThis(first, "json");
-            go("convert");
-          },
+      sayRead(first, read, {
+        label: t("Change how it is read"),
+        onClick: () => {
+          convertThis(first, "json");
+          go("convert");
         },
       });
     }
@@ -153,7 +155,11 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
     dropText: tool === "compare" ? t("Drop one or two files to compare them") : t("Drop the file to open it"),
     onFiles: (files, how) => {
       const side = how === "picked" ? asked.current : null;
-      void during(t("Reading {name}", { name: files[0].name }), async () => receive(await Promise.all(files.slice(0, 2).map(fromFile)), side, files.length > 2));
+      void during(t("Reading {name}", { name: files[0].name }), async () => {
+        const list = await Promise.all(files.slice(0, 2).map(fromFile));
+        list.forEach(sayLetters);
+        await receive(list, side, files.length > 2);
+      });
     },
   });
 
@@ -249,7 +255,7 @@ export function useOpening({ doc, tool, go, shown, works, drafts }: { doc: JsonD
       } else {
         doc.load("", { name: "untitled.json", label: t("Clear") });
         drafts.forget();
-        sayWithUndo(doc, t("Cleared. The saved copy on this device was removed too."));
+        sayWithUndo(doc, classicDocument() === null ? t("Cleared. The saved copy on this device was removed too.") : t("Cleared, and the copy that was saved here is deleted. The classic design still keeps a document of its own."));
       }
     },
     start,

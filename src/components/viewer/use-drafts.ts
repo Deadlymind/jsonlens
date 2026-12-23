@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { t } from "@/i18n";
-import { readKey, removeKey, toast, useDraft, writeKey } from "@/kit";
+import { readKey, removeKey, toast, useClassicWork, useDraft, writeKey } from "@/kit";
 import type { JsonDocument } from "@/lib/document";
 import type { PathSegment } from "@/lib/json/paths";
 import type { Hint } from "@/lib/json/session";
 import { setPreferences } from "@/lib/preferences";
-import { DRAFTS, OLD_DOCUMENT, clearSavedWork } from "@/lib/storage";
+import { DRAFTS, classicDocument, clearOwnWork, knowClassic } from "@/lib/storage";
 import { useDocument, usePreferences } from "@/lib/use-document";
 import type { Checking, Comparison, Conversion } from "./work";
 
@@ -85,8 +85,8 @@ export function useDrafts(doc: JsonDocument, works: Works, arrived: () => boolea
   const conversionDraft = useDraft<Conversion>(DRAFTS.convert, remember && conversion && conversion.input.text.length <= MOST_KEPT ? conversion : null, setConversion);
   const checkingDraft = useDraft<Checking>(DRAFTS.schema, remember ? checking : null, setChecking);
 
-  // The document from before the last one, and what versions before this one kept.
   const { ready, savedAt, refused } = draft;
+  // The document from before the last one.
   const start = useEffectEvent(() => {
     readKey<KeptDocument>(DRAFTS.earlier).then(
       (found) => {
@@ -94,41 +94,55 @@ export function useDrafts(doc: JsonDocument, works: Works, arrived: () => boolea
       },
       () => undefined,
     );
-    let old: string | null = null;
-    try {
-      old = localStorage.getItem(OLD_DOCUMENT);
-    } catch {
-      return;
-    }
-    if (!old || savedAt !== null || arrived() || doc.snapshot().touched || !remember) return;
-    doc.load(old, { name: "document.json", label: "document.json", fresh: true });
-    // Naming it makes it worth keeping in the new place. The old one is deleted when that has happened.
-    doc.rename("document.json");
   });
   useEffect(() => {
     if (ready) start();
   }, [ready]);
+
+  const putAside = () => {
+    if (!remember || !own || !length || length > MOST_KEPT) return;
+    const aside = pack(doc, name, version);
+    setEarlier(aside);
+    writeKey(DRAFTS.earlier, aside).catch(() => undefined);
+  };
+
+  // The document that is open in the classic design. An address that brings another one wins.
+  useClassicWork("document", {
+    ready,
+    empty: !own,
+    read: () => {
+      const text = remember && !arrived() ? classicDocument() : null;
+      if (text === null || text !== doc.fileText()) return text;
+      // The same text is open here, so there is nothing to offer.
+      knowClassic(text);
+      return null;
+    },
+    open: (text) => {
+      const file = "document.json";
+      putAside();
+      doc.load(text, { name: file, label: t("Open {name}", { name: file }), fresh: !own });
+      // From now on it is somebody's work here too, and this design keeps a copy of its own.
+      doc.rename(file);
+    },
+  });
+
+  const not = !remember ? "off" : refused ? "refused" : length > MOST_KEPT ? "large" : null;
+  // What nobody keeps would be gone with the page. The button to the other design then opens a tab of its own.
+  const open = not !== null && (own || comparison !== null || conversion !== null || checking !== null);
   useEffect(() => {
-    if (savedAt === null) return;
-    try {
-      localStorage.removeItem(OLD_DOCUMENT);
-    } catch {
-      // Then there was nothing in it either.
-    }
-  }, [savedAt]);
+    window.loadoutOpenWork = open;
+    return () => {
+      window.loadoutOpenWork = false;
+    };
+  }, [open]);
 
   return {
     savedAt: own ? savedAt : null,
     pending: draft.pending,
-    not: !remember ? "off" : refused ? "refused" : length > MOST_KEPT ? "large" : null,
+    not,
     own,
     earlier,
-    putAside: () => {
-      if (!remember || !own || !length || length > MOST_KEPT) return;
-      const aside = pack(doc, name, version);
-      setEarlier(aside);
-      writeKey(DRAFTS.earlier, aside).catch(() => undefined);
-    },
+    putAside,
     forget: () => {
       setRestored(false);
       setEarlier(null);
@@ -143,9 +157,13 @@ export function useDrafts(doc: JsonDocument, works: Works, arrived: () => boolea
       }
       setEarlier(null);
       void Promise.all([draft, comparisonDraft, conversionDraft, checkingDraft].map(({ forget }) => forget()))
-        .then(clearSavedWork)
+        .then(clearOwnWork)
         .then(
-          () => toast.success(t("Turned off. What was kept has been deleted from this browser."), { id: "remember" }),
+          () =>
+            toast.success(classicDocument() === null ? t("Turned off. What was kept has been deleted from this browser.") : t("Turned off, and what was kept here has been deleted. The classic design has a switch of its own and still keeps a document."), {
+              id: "remember",
+              duration: classicDocument() === null ? undefined : 12_000,
+            }),
           () => undefined,
         );
     },

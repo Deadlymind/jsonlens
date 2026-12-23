@@ -587,6 +587,10 @@ select.field {
   letter-spacing: -0.01em;
   text-decoration: none;
 }
+/* Outside English the header may break words anywhere. A name is no word. */
+.brand > span {
+  white-space: nowrap;
+}
 .brand img {
   width: 34px;
   height: 34px;
@@ -640,8 +644,17 @@ select.field {
 .tools .k-loadout {
   border-radius: 0;
 }
-.pages-button {
+.pages-button,
+.pages .pages-design {
   display: none;
+}
+/* Several sentences in one message. */
+.note-lines {
+  display: grid;
+  gap: 5px;
+  max-height: 40vh;
+  margin-top: 4px;
+  overflow: auto;
 }
 .sun,
 .dark .moon {
@@ -669,6 +682,10 @@ select.field {
     min-width: 44px;
     height: 44px;
   }
+  /* The other design is in the menu here. */
+  .tools > .ld-design {
+    display: none;
+  }
   .pages:not(:popover-open) {
     display: none;
   }
@@ -686,6 +703,28 @@ select.field {
   .pages a {
     min-height: 48px;
     font-size: 18px;
+  }
+  .pages .pages-design {
+    display: flex;
+    margin-top: 6px;
+    border-top: 1px solid var(--line);
+  }
+}
+/* On the smallest phones the name comes first, the buttons move closer together. */
+@media (max-width: 359px) {
+  .top.top {
+    gap: 4px;
+    padding-inline: 10px 6px;
+  }
+  .brand {
+    gap: 7px;
+    font-size: 17px;
+  }
+  .tools {
+    gap: 0;
+  }
+  .tools > * {
+    min-width: 40px;
   }
 }
 

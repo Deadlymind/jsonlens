@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mend, MendError } from "./mend";
+import { mend, mendLines, MendError } from "./mend";
 import { applyPatches } from "./patches";
 import { scan } from "./scan";
 import { dice, randomValue } from "./test-values";
@@ -49,6 +49,15 @@ describe("mending", () => {
     ["invisible characters", '\uFEFF{"a":\u00A01}', '{"a": 1}'],
     ["triple quotes", '{"a": """one "two" three"""}', '{"a": "one \\"two\\" three"}'],
     ["a remark behind it", '{"a": 1} that is all', '{"a": 1}'],
+    ["bare names in any language", '{"a": "x", größe: 5, имя: 1, b c: 2}', '{"a": "x", "größe": 5, "имя": 1, "b c": 2}'],
+    ["a number with words behind it", '["x", 12 monkeys, 3]', '["x", "12 monkeys", 3]'],
+    ["misspelt words", "[tru, flase, nul]", "[true, false, null]"],
+    ["texts put together", '{"a": "one " + "two"}', '{"a": "one two"}'],
+    ["a text that never ends", '{"a": "unfinished, "b": 2, "c": 3}', '{"a": "unfinished", "b": 2, "c": 3}'],
+    ["a path with a backslash at its end", '{"a": "C:\\temp\\", "b": 1}', '{"a": "C:\\\\temp\\\\", "b": 1}'],
+    ["a decimal comma", '{"a": 1,5, "b": 2}', '{"a": 1.5, "b": 2}'],
+    ["a list that was never closed", '{"a": [1, 2, "c": 3}', '{"a": [1, 2], "c": 3}'],
+    ["numbers that JSON does not have", '{"a": NaN, "b": -Infinity, "c": undefined}', '{"a": null, "b": null, "c": null}'],
   ];
   it.each(cases)("%s", (_name, broken, whole) => {
     expect(mended(broken)).toBe(whole);
@@ -65,6 +74,31 @@ describe("mending", () => {
     ]);
     const [place] = result.fixes[0].places;
     expect(result.text.slice(place.from, place.to)).toBe('"name"');
+  });
+
+  it("shows what it guessed: the old and the new side by side", () => {
+    const guesses = (text: string) => mend(text).fixes.flatMap(({ what: name, guess, places }) => (guess ? places.map(({ line, was, now }) => [name, line, was, now]) : []));
+    expect(guesses('{\n  "a": 01234,\n  "b": NaN\n}')).toEqual([
+      ["removed zeros in front of numbers", 2, "01234", "1234"],
+      ["replaced NaN, Infinity and undefined with null", 3, "NaN", "null"],
+    ]);
+    expect(guesses('{"path": "C:\\Users\\new"}')).toEqual([["doubled the backslashes in Windows paths", 1, '"C:\\Users\\new"', '"C:\\\\Users\\\\new"']]);
+    // Nothing to ask about here.
+    expect(guesses("{'a': 1, b: [2, 3,],}")).toEqual([]);
+  });
+
+  it("names every place, however many there are", () => {
+    const { fixes } = mend(`[${"{a: 1},".repeat(700)}]`);
+    expect(fixes.map(({ what: name, count }) => [name, count])).toEqual([
+      ["added quotes around property names", 700],
+      ["removed trailing commas", 1],
+    ]);
+  });
+
+  it("mends JSON Lines line by line", () => {
+    const { text, fixes } = mendLines("{a: 1}\n{\"b\": 2}\n{\"c\": [3, }\n");
+    expect(text).toBe('{"a": 1}\n{"b": 2}\n{"c": [3] }\n');
+    expect(fixes.flatMap(({ places }) => places.map(({ line }) => line)).sort()).toEqual([1, 3, 3]);
   });
 
   it("does nothing to good JSON", () => {

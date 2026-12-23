@@ -1,13 +1,14 @@
 // The parts an app uses. Import from "@/kit".
 export { type App, apps, appOf, besidesOf, type Kind, kindsOf, takersOf } from "./apps";
 export { type Command, type Listed, runCommand, useCommands } from "./commands";
+export { fromClassic, useClassicWork } from "./classic";
 export { copy } from "./copy";
 export { type Draft, useDraft } from "./draft";
 export { edited } from "./edits";
 export { type History, useHistory } from "./history";
 export { accepts, type How, type Intake, useIntake } from "./intake";
 export { Kit } from "./Kit";
-export { asideOf } from "./keep";
+export { asideOf, earlyOf } from "./keep";
 export { isWriting, printed } from "./keys";
 export { LoadoutButton } from "./Launcher";
 export { useOffline } from "./offline";

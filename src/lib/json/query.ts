@@ -1,3 +1,4 @@
+import { SaidError, type Said } from "./said";
 import { ARRAY, FALSE, NULL, NUMBER, TEXT, TRUE, childAt, isContainer, nameOf, textOf, type DocIndex } from "./scan";
 
 /** Functions of RFC 9535 and how many arguments they take. */
@@ -16,13 +17,14 @@ const ESCAPES = new Map([
   ["f", "\f"],
 ]);
 
-export class QueryError extends Error {
+export class QueryError extends SaidError {
   constructor(
-    message: string,
+    key: string,
     /** Zero-based position in the expression. */
-    public position: number,
+    readonly position: number,
+    vars?: Said["vars"],
   ) {
-    super(message);
+    super(key, vars);
   }
 }
 
@@ -38,7 +40,11 @@ interface Step {
   selectors: Selector[];
 }
 
-type Literal = string | number | boolean | null;
+/** A number as somebody wrote it. It is compared digit by digit, so nothing is rounded. */
+class Numeral {
+  constructor(readonly written: string) {}
+}
+type Literal = string | Numeral | boolean | null;
 
 type Expr =
   | { t: "lit"; v: Literal }
@@ -55,8 +61,12 @@ class Parser {
   i = 0;
   constructor(private s: string) {}
 
-  fail(message: string, at = this.i): never {
-    throw new QueryError(message, at);
+  fail(key: string, at = this.i, token?: string): never {
+    throw new QueryError(key, at, token === undefined ? undefined : { token });
+  }
+  /** The sign at this place, all of it. */
+  sign(): string {
+    return String.fromCodePoint(this.s.codePointAt(this.i) ?? 0);
   }
   ws() {
     while (this.i < this.s.length && /\s/.test(this.s[this.i])) this.i++;
@@ -80,7 +90,7 @@ class Parser {
     }
     steps = steps.concat(this.steps());
     this.ws();
-    if (this.i < this.s.length) this.fail(`Unexpected "${this.peek()}"`);
+    if (this.i < this.s.length) this.fail('Unexpected "{token}"', this.i, this.sign());
     return steps;
   }
 
@@ -259,7 +269,9 @@ class Parser {
     const number = /^-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/.exec(this.s.slice(this.i));
     if (number) {
       this.i += number[0].length;
-      return { t: "lit", v: Number(number[0]) };
+      // .5 and 5. are fine here, and mean 0.5 and 5.
+      const written = number[0].replace(/^(-?)\./, "$10.").replace(/\.(?!\d)/, "").replace(/^(-?)0+(?=\d)/, "$1");
+      return { t: "lit", v: new Numeral(written) };
     }
     const word = /^[A-Za-z_]+/.exec(this.s.slice(this.i));
     if (!word) this.fail("Expected a value, @ or $ in the filter");
@@ -269,7 +281,7 @@ class Parser {
     if (word[0] === "false") return { t: "lit", v: false };
     if (word[0] === "null") return { t: "lit", v: null };
     this.ws();
-    if (!this.eat("(")) this.fail(`Unexpected "${word[0]}". Strings need quotes inside a filter`, at);
+    if (!this.eat("(")) this.fail('Unexpected "{token}". Strings need quotes inside a filter', at, word[0]);
     const args: Expr[] = [];
     this.ws();
     while (!this.eat(")")) {
@@ -279,7 +291,7 @@ class Parser {
       if (!this.eat(",")) this.fail(this.peek() === undefined ? 'Missing closing ")"' : 'Expected "," or ")"');
     }
     const wanted = FUNCTIONS.get(word[0]);
-    if (wanted === undefined) this.fail(`Unknown function ${word[0]}()`, at);
+    if (wanted === undefined) this.fail("Unknown function {token}()", at, word[0]);
     if (args.length !== wanted) this.fail(wanted === 1 ? "This function takes one argument" : "This function takes two arguments", at);
     return { t: "fn", name: word[0], args };
   }
@@ -289,7 +301,8 @@ class Parser {
 const NOTHING = Symbol("nothing");
 type Value = { node: number } | Literal | typeof NOTHING;
 
-const isNode = (value: Value): value is { node: number } => typeof value === "object" && value !== null;
+const isNode = (value: Value): value is { node: number } => typeof value === "object" && value !== null && !(value instanceof Numeral);
+const counted = (count: number) => new Numeral(String(count));
 
 /** Compare two written numbers without rounding them: 1.0 equals 1e0, but not 1.00000000000000000001. */
 export function compareNumbers(a: string, b: string): number {
@@ -479,7 +492,7 @@ class Evaluator {
       case "fn": {
         if (expr.name === "count") {
           const [query] = expr.args;
-          return query.t === "path" ? this.inner(query, current).length : NOTHING;
+          return query.t === "path" ? counted(this.inner(query, current).length) : NOTHING;
         }
         const first = this.evaluate(expr.args[0], current);
         if (expr.name === "value") return first;
@@ -499,14 +512,15 @@ class Evaluator {
   lengthOf(value: Value): Value {
     const text = this.text(value);
     // Characters as people count them, so an emoji is one.
-    if (text !== null) return [...text].length;
-    return isNode(value) && isContainer(this.doc, value.node) ? this.doc.count[value.node] : NOTHING;
+    if (text !== null) return counted([...text].length);
+    return isNode(value) && isContainer(this.doc, value.node) ? counted(this.doc.count[value.node]) : NOTHING;
   }
 
   equal(a: Value, b: Value): boolean {
     if (a === NOTHING || b === NOTHING) return a === b;
     if (isNode(a) && isNode(b)) return equalNodes(this.doc, a.node, this.doc, b.node);
     if (isNode(b)) return this.equal(b, a);
+    if (a instanceof Numeral) return b instanceof Numeral && compareNumbers(a.written, b.written) === 0;
     if (!isNode(a)) return a === b;
     const { doc } = this;
     const { node } = a;
@@ -515,7 +529,7 @@ class Evaluator {
       case TEXT:
         return typeof literal === "string" && textOf(doc, node) === literal;
       case NUMBER:
-        return typeof literal === "number" && Number(doc.text.slice(doc.start[node], doc.end[node])) === literal;
+        return literal instanceof Numeral && compareNumbers(doc.text.slice(doc.start[node], doc.end[node]), literal.written) === 0;
       case TRUE:
         return literal === true;
       case FALSE:
@@ -544,7 +558,7 @@ class Evaluator {
 
   /** A number as written, or null for anything else. */
   number(value: Value): string | null {
-    if (typeof value === "number") return String(value);
+    if (value instanceof Numeral) return value.written;
     if (!isNode(value) || this.doc.kind[value.node] !== NUMBER) return null;
     return this.doc.text.slice(this.doc.start[value.node], this.doc.end[value.node]);
   }
