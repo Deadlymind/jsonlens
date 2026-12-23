@@ -92,3 +92,14 @@ test("the switch of this design leaves the classic document alone, Clear saved w
   await expect(page.getByRole("textbox", { name: "JSON document" })).not.toContainText("Otter One");
   expect(faults).toEqual([]);
 });
+
+test("sorting and repairing in the classic design keep every digit and every value", async ({ page }) => {
+  const faults = listen(page);
+  await writeClassic(page, '{"b": 12345678901234567890, "a": 1.50, "a": 2}');
+  await page.getByRole("button", { name: "Sort keys" }).click();
+  await expect.poll(() => kept(page)).toBe('{\n  "a": 1.50,\n  "a": 2,\n  "b": 12345678901234567890\n}');
+  await writeClassic(page, "{id: 12345678901234567890, price: 1.50,}");
+  await page.getByRole("button", { name: "Try to repair" }).first().click();
+  await expect.poll(() => kept(page)).toBe('{\n  "id": 12345678901234567890,\n  "price": 1.50\n}');
+  expect(faults).toEqual([]);
+});
