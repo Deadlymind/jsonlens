@@ -293,6 +293,40 @@ for (const width of [320, 360]) {
   });
 }
 
+test("on a tablet the names of the pages have room in every language, or stand in the menu", async ({ page }) => {
+  const problems = watch(page);
+  for (const [lang, name] of [["ru", "Конфиденциальность"], ["uk", "Конфіденційність"], ["pt", "Privacidade"]]) {
+    for (const route of ["/", VIEWER]) {
+      await page.goto(`${route}?lang=${lang}`);
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      await expect(page.locator("#pages")).toContainText(name);
+      const heights = new Set<number>();
+      for (const width of [768, 834, 900, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const bar = await page.locator(".top").evaluate((top) => {
+          const lines = (node: Node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return new Set([...range.getClientRects()].filter((box) => box.width > 0).map((box) => Math.round(box.top))).size;
+          };
+          // Every name here has fewer lines than words, or as many: more of them means that a word was torn apart.
+          const torn = [...top.querySelectorAll("#pages a[href]:not([data-design]), .brand > span")].filter((one) => lines(one) > (one.textContent ?? "").trim().split(/\s+/).length);
+          return { torn: torn.map((one) => one.textContent), height: Math.round(top.getBoundingClientRect().height) };
+        });
+        expect(bar.torn, `${lang} ${route} ${width}`).toEqual([]);
+        heights.add(bar.height);
+      }
+      expect([...heights], `${lang} ${route}: height of the bar`).toHaveLength(1);
+      expect(await overflow(page)).toEqual([]);
+      // Below that there is no room for three long names beside the buttons.
+      await page.setViewportSize({ width: 744, height: 900 });
+      await expect(page.locator(".pages-button")).toBeVisible();
+      await expect(page.locator("#pages")).toBeHidden();
+    }
+  }
+  expect(problems).toEqual([]);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: sizes.phone, hasTouch: true, isMobile: true });
 

@@ -664,7 +664,38 @@ select.field {
   display: block;
 }
 
-@media (max-width: 680px) {
+/* On a tablet the links share the bar with six other things. A long name goes on two lines between its words
+   and is never torn apart: outside English the shared rules would break it anywhere. */
+@media (min-width: 768px) and (max-width: 1050px) {
+  .top.top .pages.pages a {
+    padding: 4px 8px;
+    font-size: 15px;
+    line-height: 1.2;
+    overflow-wrap: break-word;
+  }
+  .pages a::after {
+    inset-inline: 8px;
+  }
+  .brand {
+    flex: none;
+  }
+}
+@media (min-width: 768px) and (max-width: 900px) {
+  .top {
+    gap: 8px;
+  }
+  .top.top .pages.pages a {
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+  .pages a::after {
+    inset-inline: 6px;
+  }
+  .tools .ld-lang span {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
   .top {
     --top: 56px;
   }
