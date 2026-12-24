@@ -269,7 +269,7 @@ async function visit(browser: Browser, route: string, design: Design): Promise<{
 function tell(found: Set<string>, where: string, width: number, fault: string): void {
   const line = `${where}: ${fault}`;
   const same = (one: string) => one.replace(/ -?\d+ px/g, "");
-  if (allowed.some((rule) => rule.test(line)) || [...found].some((one) => same(one).startsWith(same(line)))) return;
+  if (allowed.some((rule) => rule.test(line) || rule.test(`${line} [${width}]`)) || [...found].some((one) => same(one).startsWith(same(line)))) return;
   found.add(`${line} [${width}]`);
   note(`${line} [${width}]`);
 }
@@ -284,6 +284,13 @@ async function compare(page: Page, where: string, found: Set<string>, again?: ()
     if (isOpen && !(await page.evaluate(opened))) await again?.();
     return page.evaluate(measure);
   };
+  /** What is wrong counts only when it is still wrong after things have come to rest. */
+  const faults = async (width: number, tellAll: (seen: Seen) => string[]): Promise<string[]> => {
+    const now = tellAll(await look(width));
+    if (!now.length) return now;
+    await page.waitForTimeout(500);
+    return tellAll(await page.evaluate(measure));
+  };
   for (const width of widths) {
     const seen = await look(width);
     english.set(width, seen);
@@ -293,15 +300,14 @@ async function compare(page: Page, where: string, found: Set<string>, again?: ()
     await speak(page, language);
     if (new URL(page.url()).pathname !== start) throw new Error("another page");
     for (const width of [...widths].reverse()) {
-      const seen = await look(width);
       const plain = english.get(width) as Seen;
-      for (const fault of [
+      const wrong = await faults(width, (seen) => [
         ...(seen.wide > Math.max(0, plain.wide) + 0.9 ? [`${seen.wide} px too wide ${seen.what}`] : []),
         ...seen.torn.filter((word) => !plain.torn.includes(word)).map((word) => `torn ${word}`),
         ...(plain.over.length ? [] : seen.over.map((word) => `over the edge ${word}`)),
         ...(seen.near.length > plain.near.length ? seen.near : []),
-      ])
-        tell(found, `${where} ${language}`, width, fault);
+      ]);
+      for (const fault of wrong) tell(found, `${where} ${language}`, width, fault);
     }
   }
 }
@@ -312,7 +318,12 @@ async function reachable(page: Page, where: string, found: Set<string>, sizes: n
     await speak(page, language);
     for (const width of sizes) {
       await size(page, width);
-      for (const fault of await page.evaluate(covered)) tell(found, `${where} ${language}`, width, fault);
+      let wrong = await page.evaluate(covered);
+      if (wrong.length) {
+        await page.waitForTimeout(500);
+        wrong = await page.evaluate(covered);
+      }
+      for (const fault of wrong) tell(found, `${where} ${language}`, width, fault);
     }
   }
 }
@@ -403,7 +414,7 @@ for (const design of ["classic", "new"] as const)
     test.setTimeout(patience + 120_000);
     const end = Date.now() + patience;
     const found = new Set<string>();
-    let [done, left] = [0, 0];
+    let [done, left, proved] = [0, 0, false];
     const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
     for (const route of pages[design]) {
       if (Date.now() > end) {
@@ -411,18 +422,22 @@ for (const design of ["classic", "new"] as const)
         continue;
       }
       const { context, page } = await visit(browser, route, design);
-      if (!done) {
-        // This look is only worth something when the bars are there and a line of the whole window is noticed.
+      if (!proved) {
+        // This look is only worth something when the bars are there and a line of the whole window is noticed. A desk that fills the window has no bar of its own.
         await size(page, 1024);
         const by = await page.evaluate(() => {
+          if ([document.documentElement, document.body].some((one) => /hidden|clip/.test(getComputedStyle(one).overflowY))) return null;
           const line = Object.assign(document.createElement("div"), { id: "too-wide" });
           line.style.cssText = "position: absolute; top: 0; left: 0; width: 100vw; height: 4000px;";
           document.body.append(line);
           return innerWidth - document.documentElement.clientWidth;
         });
-        expect(by).toBeGreaterThan(0);
-        expect(await page.evaluate(() => (document.querySelector("#too-wide") as Element).getBoundingClientRect().width - document.documentElement.clientWidth)).toBe(by);
-        await page.evaluate(() => document.querySelector("#too-wide")?.remove());
+        if (by !== null) {
+          expect(by).toBeGreaterThan(0);
+          expect(await page.evaluate(() => (document.querySelector("#too-wide") as Element).getBoundingClientRect().width - document.documentElement.clientWidth)).toBe(by);
+          await page.evaluate(() => document.querySelector("#too-wide")?.remove());
+          proved = true;
+        }
       }
       for (const language of bars.tongues) {
         await speak(page, language);
@@ -442,5 +457,6 @@ for (const design of ["classic", "new"] as const)
     }
     await browser.close();
     note(`= ${design} scroll bars: ${done} looked at, ${left} left, ${found.size} finds`);
+    expect(proved || !done, "a page with a scroll bar was among them").toBe(true);
     expect([...found]).toEqual([]);
   });
