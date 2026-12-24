@@ -311,7 +311,7 @@ html[dir="rtl"] .cm-editor .cm-search :is(label, button, input) {
 /* In Russian and Ukrainian the header is full on a tablet. */
 @media (min-width: 768px) and (max-width: 860px) {
   html:is([lang="ru"], [lang="uk"]) header nav.items-center > a {
-    padding-inline: 8px;
+    padding-inline: 6px;
   }
   html:is([lang="ru"], [lang="uk"]) header .ms-auto.flex {
     gap: 2px;
